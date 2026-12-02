@@ -13,11 +13,6 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * [DATABASE] User Data Access Object.
- * Purpose: Handles CRUD persistence for Customer and ServiceProvider entities.
- * Syllabus: PreparedStatement with parameter binding (?), ResultSet object mapping, GenericDAO implementation.
- */
 public class UserDAO implements GenericDAO<User, Integer> {
     private final DBConnectionManager connectionManager;
 

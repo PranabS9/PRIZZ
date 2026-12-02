@@ -5,11 +5,6 @@ import models.Bid;
 import java.util.Iterator;
 import java.util.PriorityQueue;
 
-/**
- * [COLLECTIONS] Priority Queue for Ranked Bids.
- * Purpose: Automatically ranks bids according to price priority.
- * Syllabus: Collections Framework (PriorityQueue), Iterator traversal, Comparator ordering.
- */
 public class BidPriorityQueue {
     private final PriorityQueue<Bid> priorityQueue;
 
@@ -44,7 +39,7 @@ public class BidPriorityQueue {
         int rank = 1;
         while (iterator.hasNext()) {
             Bid b = iterator.next();
-            System.out.println("  [Rank Candidate #" + (rank++) + "] " + b);
+            System.out.println("  #" + (rank++) + " " + b);
         }
     }
 }

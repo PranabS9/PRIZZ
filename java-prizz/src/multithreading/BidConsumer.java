@@ -3,17 +3,12 @@ package multithreading;
 import models.Bid;
 import java.util.List;
 
-/**
- * [MULTITHREADING] Consumer Worker Thread.
- * Purpose: Polls and drains bids from the shared buffer into permanent memory storage.
- * Syllabus: Extending Thread class, thread join(), interruption handling.
- */
 public class BidConsumer extends Thread {
     private final BidBuffer buffer;
     private final List<Bid> storageSink;
 
     public BidConsumer(BidBuffer buffer, List<Bid> storageSink) {
-        super("BidConsumerWorker");
+        super("ConsumerThread");
         this.buffer = buffer;
         this.storageSink = storageSink;
     }
@@ -29,7 +24,7 @@ public class BidConsumer extends Thread {
                 Thread.sleep(60);
             }
         } catch (InterruptedException e) {
-            System.out.println("[CONSUMER STOP] BidConsumer thread interrupted; finishing execution.");
+            System.out.println("Consumer thread stopped.");
             Thread.currentThread().interrupt();
         }
     }

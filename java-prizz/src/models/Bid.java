@@ -2,11 +2,6 @@ package models;
 
 import java.util.Date;
 
-/**
- * [MODELS] Bid Entity.
- * Purpose: Represents a price proposal submitted by a service provider.
- * Syllabus: Encapsulation, Comparable interface (natural order by price ascending).
- */
 public class Bid implements Comparable<Bid> {
     private Integer bidId;
     private Integer requestId;
@@ -42,7 +37,6 @@ public class Bid implements Comparable<Bid> {
     public Date getSubmittedAt() { return submittedAt; }
     public void setSubmittedAt(Date submittedAt) { this.submittedAt = submittedAt; }
 
-    // Natural ordering: Lowest price takes highest priority in reverse auction
     @Override
     public int compareTo(Bid other) {
         if (other == null) return -1;

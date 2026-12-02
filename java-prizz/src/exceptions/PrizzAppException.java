@@ -1,10 +1,5 @@
 package exceptions;
 
-/**
- * [EXCEPTIONS] Base Checked Application Exception.
- * Purpose: Root class for all domain-specific checked exceptions in PRIZZ.
- * Syllabus: Custom Exception creation, error codes, and exception propagation.
- */
 public class PrizzAppException extends Exception {
     private final String errorCode;
 

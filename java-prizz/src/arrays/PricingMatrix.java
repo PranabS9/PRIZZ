@@ -1,20 +1,14 @@
 package arrays;
 
-/**
- * [ARRAYS] Dynamic Pricing & Tariff Calculator.
- * Purpose: Computes surge tariffs based on urgency tier and geographic zones.
- * Syllabus: Multi-dimensional primitive arrays (double[][]).
- */
 public class PricingMatrix {
-    // Rows: Urgency Tier (0: Standard, 1: Urgent, 2: Emergency 24/7)
-    // Columns: Regional Zone (0: Metro Central, 1: Suburban Outer, 2: Remote Industrial)
+
     private final double[][] rateMultipliers;
 
     public PricingMatrix() {
         this.rateMultipliers = new double[][] {
-            { 1.00, 1.15, 1.30 }, // Standard Tier
-            { 1.25, 1.40, 1.65 }, // Urgent Tier
-            { 1.75, 1.95, 2.25 }  // Emergency Tier
+            { 1.00, 1.15, 1.30 },
+            { 1.25, 1.40, 1.65 },
+            { 1.75, 1.95, 2.25 }
         };
     }
 
@@ -33,9 +27,9 @@ public class PricingMatrix {
     }
 
     public void displayMatrix() {
-        System.out.println("\n--- Dynamic Tariff & Surge Multiplier Matrix (2D Array) ---");
-        System.out.println("Tier \\ Zone        Metro       Suburban      Remote");
-        String[] tierLabels = { "0 (Standard)", "1 (Urgent)  ", "2 (Emergency)" };
+        System.out.println("\nRate Multipliers (Tier vs Zone):");
+        System.out.println("Tier / Zone        Metro       Suburban      Remote");
+        String[] tierLabels = { "0 Standard ", "1 Urgent   ", "2 Emergency" };
         for (int r = 0; r < rateMultipliers.length; r++) {
             System.out.printf("%s:   ", tierLabels[r]);
             for (int c = 0; c < rateMultipliers[r].length; c++) {

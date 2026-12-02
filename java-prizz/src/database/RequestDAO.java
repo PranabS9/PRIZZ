@@ -12,11 +12,6 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * [DATABASE] ServiceRequest Data Access Object.
- * Purpose: Handles persistence and queries for customer service requests.
- * Syllabus: PreparedStatement CRUD, secure parameter binding, ResultSet mapping.
- */
 public class RequestDAO implements GenericDAO<ServiceRequest, Integer> {
     private final DBConnectionManager connectionManager;
 

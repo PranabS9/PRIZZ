@@ -1,10 +1,5 @@
 package models;
 
-/**
- * [MODELS] Customer Entity.
- * Purpose: Represents a customer who creates requests and accepts bids.
- * Syllabus: Inheritance (extends User), Polymorphism, Comparable interface.
- */
 public class Customer extends User implements Comparable<Customer> {
     private Integer loyaltyPoints;
 

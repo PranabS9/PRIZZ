@@ -1,0 +1,5 @@
+bidId,requestId,providerId,bidAmount,proposalMessage
+4,501,204,297.46,"Delivery quote #4"
+3,501,203,287.30,"Delivery quote #3"
+2,501,202,246.41,"Delivery quote #2"
+1,501,201,213.80,"Delivery quote #1"

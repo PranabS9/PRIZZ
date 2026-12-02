@@ -1,12 +1,5 @@
 package generics;
 
-/**
- * [GENERICS] Generic Response Envelope.
- * Purpose: Encapsulates operation status (success/failure), messages, and generic payload T.
- * Syllabus: Introductory Generics in class and generic static methods.
- *
- * @param <T> Payload data type
- */
 public class Result<T> {
     private final boolean success;
     private final String message;

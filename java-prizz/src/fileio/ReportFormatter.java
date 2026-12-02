@@ -5,42 +5,29 @@ import models.ServiceRequest;
 
 import java.util.List;
 
-/**
- * [FILE I/O & FORMATTING] Text and Report Formatter.
- * Purpose: Assembles multi-line ASCII receipts, tables, and audit logs.
- * Syllabus: String manipulation, StringBuilder buffer optimization.
- */
 public class ReportFormatter {
 
     public static String buildRequestCard(ServiceRequest request) {
         StringBuilder sb = new StringBuilder();
-        sb.append("====================================================\n");
-        sb.append(String.format("  SERVICE REQUEST #%d: %s\n", request.getRequestId(), request.getTitle().toUpperCase()));
-        sb.append("====================================================\n");
-        sb.append(String.format("  Customer ID : %d\n", request.getCustomerId()));
-        sb.append(String.format("  Base Budget : $%.2f\n", request.getBudget()));
-        sb.append(String.format("  Status      : %s\n", request.getStatus()));
-        sb.append(String.format("  Details     : %s\n", request.getDescription()));
-        sb.append("----------------------------------------------------\n");
+        sb.append("Service Request #").append(request.getRequestId()).append(": ").append(request.getTitle()).append("\n");
+        sb.append("Customer ID: ").append(request.getCustomerId()).append("\n");
+        sb.append(String.format("Budget: $%.2f\n", request.getBudget()));
+        sb.append("Status: ").append(request.getStatus()).append("\n");
+        sb.append("Details: ").append(request.getDescription()).append("\n");
         return sb.toString();
     }
 
     public static String buildBidSummaryTable(List<Bid> bids) {
         StringBuilder sb = new StringBuilder();
-        sb.append("+--------+------------+-------------+------------+--------------------------------------+\n");
-        sb.append("| Bid ID | Request ID | Provider ID | Price ($)  | Proposal Description                 |\n");
-        sb.append("+--------+------------+-------------+------------+--------------------------------------+\n");
-
+        sb.append(String.format("%-6s %-10s %-11s %-10s %s\n", "BidID", "RequestID", "ProviderID", "Price($)", "Proposal"));
         for (Bid b : bids) {
-            String shortMsg = b.getProposalMessage();
-            if (shortMsg.length() > 36) {
-                shortMsg = shortMsg.substring(0, 33) + "...";
+            String msg = b.getProposalMessage();
+            if (msg.length() > 36) {
+                msg = msg.substring(0, 33) + "...";
             }
-            sb.append(String.format("| %-6d | %-10d | %-11d | %-10.2f | %-36s |\n",
-                    b.getBidId(), b.getRequestId(), b.getProviderId(), b.getBidAmount(), shortMsg));
+            sb.append(String.format("%-6d %-10d %-11d %-10.2f %s\n",
+                    b.getBidId(), b.getRequestId(), b.getProviderId(), b.getBidAmount(), msg));
         }
-        sb.append("+--------+------------+-------------+------------+--------------------------------------+\n");
         return sb.toString();
     }
 }
-

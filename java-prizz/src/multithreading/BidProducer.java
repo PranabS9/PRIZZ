@@ -3,11 +3,6 @@ package multithreading;
 import models.Bid;
 import java.util.Date;
 
-/**
- * [MULTITHREADING] Concurrent Bid Generator.
- * Purpose: Simulates multiple independent service providers submitting bids concurrently.
- * Syllabus: Runnable interface, Thread lifecycle (sleep(), interrupt handling).
- */
 public class BidProducer implements Runnable {
     private final BidBuffer buffer;
     private final int requestId;
@@ -24,14 +19,14 @@ public class BidProducer implements Runnable {
         try {
             for (int i = 1; i <= totalQuotesToGenerate; i++) {
                 double price = 120.0 + (Math.random() * 180.0);
-                Bid bid = new Bid(i, requestId, 200 + i, price, 
-                        "Instant Dispatch Service Quote #" + i, new Date());
+                Bid bid = new Bid(i, requestId, 200 + i, price,
+                        "Delivery quote #" + i, new Date());
 
                 buffer.produceBid(bid);
-                Thread.sleep(80); // Deliberation delay
+                Thread.sleep(80);
             }
         } catch (InterruptedException e) {
-            System.err.println("[PRODUCER INTERRUPTED] Shutting down producer: " + e.getMessage());
+            System.err.println("Producer stopped: " + e.getMessage());
             Thread.currentThread().interrupt();
         }
     }

@@ -2,11 +2,6 @@ package models;
 
 import java.util.Date;
 
-/**
- * [MODELS] Booking Entity.
- * Purpose: Represents an active or completed contract when a bid is accepted.
- * Syllabus: Domain relational modeling, entity relationships.
- */
 public class Booking {
     private Integer bookingId;
     private Integer requestId;

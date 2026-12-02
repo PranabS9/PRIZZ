@@ -1,10 +1,5 @@
 package models;
 
-/**
- * [MODELS] Abstract Base User Entity.
- * Purpose: Represents any user in the system with shared attributes and methods.
- * Syllabus: Core OOP (Abstraction, Encapsulation), Wrapper classes (Double, Integer).
- */
 public abstract class User {
     private Integer userId;
     private String name;
@@ -20,7 +15,6 @@ public abstract class User {
         this.walletBalance = (walletBalance != null) ? walletBalance : 0.0;
     }
 
-    // Abstract method to demonstrate Polymorphism
     public abstract String getProfileSummary();
 
     public Integer getUserId() { return userId; }
@@ -40,7 +34,7 @@ public abstract class User {
 
     @Override
     public String toString() {
-        return String.format("User[ID=%d, Name='%s', Role='%s', Balance=$%.2f]", 
+        return String.format("User[ID=%d, Name='%s', Role='%s', Balance=$%.2f]",
                 userId, name, role, walletBalance);
     }
 }

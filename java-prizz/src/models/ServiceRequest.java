@@ -3,11 +3,6 @@ package models;
 import enums.RequestStatus;
 import java.util.Date;
 
-/**
- * [MODELS] Service Request Entity.
- * Purpose: Represents a job posting with budget, status, and description.
- * Syllabus: Encapsulation, State modeling with Enums, Wrapper classes.
- */
 public class ServiceRequest {
     private Integer requestId;
     private Integer customerId;

@@ -8,11 +8,6 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
-/**
- * [DATABASE] Atomic Transaction Manager.
- * Purpose: Coordinates multi-table escrow payment operations using commit and rollback.
- * Syllabus: JDBC Transaction Management (setAutoCommit(false), commit, rollback, finally cleanup).
- */
 public class TransactionManager {
     private final DBConnectionManager connectionManager;
 
@@ -37,10 +32,9 @@ public class TransactionManager {
 
         try {
             conn = connectionManager.getConnection();
-            // Step 1: Start atomic transaction
+
             conn.setAutoCommit(false);
 
-            // Step 2: Validate customer balance
             psCheck = conn.prepareStatement(sqlCheckBalance);
             psCheck.setInt(1, customerId);
             rs = psCheck.executeQuery();
@@ -51,28 +45,24 @@ public class TransactionManager {
 
             double currentBalance = rs.getDouble("wallet_balance");
             if (currentBalance < amount) {
-                throw new InsufficientFundsException("Insufficient funds: Available $" + currentBalance 
+                throw new InsufficientFundsException("Insufficient funds: Available $" + currentBalance
                         + ", Required $" + amount);
             }
 
-            // Step 3: Deduct from customer
             psDeduct = conn.prepareStatement(sqlDeductCustomer);
             psDeduct.setDouble(1, amount);
             psDeduct.setInt(2, customerId);
             psDeduct.executeUpdate();
 
-            // Step 4: Credit to provider
             psCredit = conn.prepareStatement(sqlCreditProvider);
             psCredit.setDouble(1, amount);
             psCredit.setInt(2, providerId);
             psCredit.executeUpdate();
 
-            // Step 5: Update booking payment state
             psBooking = conn.prepareStatement(sqlUpdateBooking);
             psBooking.setInt(1, bookingId);
             psBooking.executeUpdate();
 
-            // Step 6: Atomic commit
             conn.commit();
             return true;
 

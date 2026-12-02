@@ -5,11 +5,6 @@ import models.Bid;
 import java.util.LinkedList;
 import java.util.Queue;
 
-/**
- * [MULTITHREADING] Synchronized Circular Bid Buffer.
- * Purpose: Safe shared resource between concurrent producers and consumers.
- * Syllabus: Synchronization, Inter-thread Communication (wait() / notifyAll()), race condition prevention.
- */
 public class BidBuffer {
     private final Queue<Bid> buffer = new LinkedList<>();
     private final int capacity;
@@ -20,22 +15,22 @@ public class BidBuffer {
 
     public synchronized void produceBid(Bid bid) throws InterruptedException {
         while (buffer.size() == capacity) {
-            wait(); // Sleep while buffer is full
+            wait();
         }
         buffer.offer(bid);
-        System.out.println("[PRODUCER] Put Bid #" + bid.getBidId() 
-                + " ($" + bid.getBidAmount() + ") into buffer. (Current Buffer Size: " + buffer.size() + ")");
-        notifyAll(); // Notify waiting consumers
+        System.out.printf("Added Bid #%d ($%.2f), queue size: %d\n",
+                bid.getBidId(), bid.getBidAmount(), buffer.size());
+        notifyAll();
     }
 
     public synchronized Bid consumeBid() throws InterruptedException {
         while (buffer.isEmpty()) {
-            wait(); // Sleep while buffer is empty
+            wait();
         }
         Bid bid = buffer.poll();
-        System.out.println("[CONSUMER] Took Bid #" + bid.getBidId() 
-                + " by Thread [" + Thread.currentThread().getName() + "]. (Remaining: " + buffer.size() + ")");
-        notifyAll(); // Notify waiting producers
+        System.out.println("Picked Bid #" + bid.getBidId()
+                + " (" + Thread.currentThread().getName() + "), left: " + buffer.size());
+        notifyAll();
         return bid;
     }
 

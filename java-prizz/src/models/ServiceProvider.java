@@ -3,11 +3,6 @@ package models;
 import java.util.HashSet;
 import java.util.Set;
 
-/**
- * [MODELS] Service Provider Entity.
- * Purpose: Represents a contractor/provider who bids on jobs.
- * Syllabus: Inheritance (extends User), Polymorphism, Collections (Set<String> for unique skills).
- */
 public class ServiceProvider extends User {
     private Double rating;
     private Set<String> skillSet;
@@ -31,7 +26,7 @@ public class ServiceProvider extends User {
 
     @Override
     public String getProfileSummary() {
-        return String.format("Provider Profile: %s (ID: %d) | Rating: %.1f★ | Skills: %s",
+        return String.format("Provider Profile: %s (ID: %d) | Rating: %.1f/5.0 | Skills: %s",
                 getName(), getUserId(), rating, skillSet);
     }
 }

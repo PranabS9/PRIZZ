@@ -5,11 +5,6 @@ import models.ServiceRequest;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
-/**
- * [COLLECTIONS] Double-Ended Dispatcher Queue.
- * Purpose: Manages standard FIFO request scheduling and LIFO emergency preemption.
- * Syllabus: Collections Framework (Queue / Deque using ArrayDeque).
- */
 public class RequestDispatcherQueue {
     private final Deque<ServiceRequest> dispatchQueue;
 

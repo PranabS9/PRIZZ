@@ -4,13 +4,9 @@ import models.Bid;
 
 import java.io.*;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 
-/**
- * [FILE I/O] CSV Import & Export File Manager.
- * Purpose: Persists and reads back market bid records from flat text/CSV files on disk.
- * Syllabus: File Handling using try-with-resources with BufferedReader, BufferedWriter, FileReader, and FileWriter.
- */
 public class CsvFileHandler {
 
     public static void exportBidsToCsv(String filePath, List<Bid> bids) throws IOException {
@@ -44,7 +40,7 @@ public class CsvFileHandler {
             boolean isHeader = true;
             while ((line = reader.readLine()) != null) {
                 if (isHeader) {
-                    isHeader = false; // Skip CSV column headers
+                    isHeader = false;
                     continue;
                 }
                 if (!line.trim().isEmpty()) {
@@ -53,6 +49,51 @@ public class CsvFileHandler {
             }
         }
         return records;
+    }
+
+    public static List<Bid> importBidsFromCsv(String filePath) throws IOException {
+        List<Bid> bids = new ArrayList<>();
+        File file = new File(filePath);
+        if (!file.exists()) {
+            return bids;
+        }
+
+        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+            String line;
+            boolean header = true;
+            while ((line = reader.readLine()) != null) {
+                if (header) {
+                    header = false;
+                    continue;
+                }
+                if (line.trim().isEmpty()) {
+                    continue;
+                }
+                String[] parts = line.split(",", 5);
+                if (parts.length < 5) {
+                    continue;
+                }
+                try {
+                    int bidId = Integer.parseInt(parts[0].trim());
+                    int reqId = Integer.parseInt(parts[1].trim());
+                    int provId = Integer.parseInt(parts[2].trim());
+                    double amt = Double.parseDouble(parts[3].trim());
+                    String msg = parts[4].trim();
+                    if (msg.startsWith("\"") && msg.endsWith("\"") && msg.length() >= 2) {
+                        msg = msg.substring(1, msg.length() - 1).replace("\"\"", "\"");
+                    }
+                    bids.add(new Bid(bidId, reqId, provId, amt, msg, new Date()));
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        return bids;
+    }
+
+    public static void saveTextReport(String filePath, String text) throws IOException {
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(filePath))) {
+            writer.write(text);
+        }
     }
 }
 
