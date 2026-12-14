@@ -1,8 +1,9 @@
 package exceptions;
 
 public class InsufficientFundsException extends PrizzAppException {
+    private static final long serialVersionUID = 1L;
+
     public InsufficientFundsException(String message) {
-        super("PRIZZ_ERR_INSUFFICIENT_FUNDS", message, null);
+        super("FUNDS_ERR", message, null);
     }
 }
-

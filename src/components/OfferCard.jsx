@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom'
 import OfferBadge from './OfferBadge'
 import PriceDisplay from './PriceDisplay'
 
@@ -32,7 +31,7 @@ export default function OfferCard({
             </h3>
             <p className="text-xs text-stone mt-1">
               {provider?.verified && <span className="text-success font-bold">✓ VERIFIED · </span>}
-              ETA {bid.eta_minutes ?? '—'} MIN
+              ETA {bid.eta_minutes ?? '-'} MIN
             </p>
           </div>
           <PriceDisplay amount={Number(bid.amount)} size="md" />
@@ -41,7 +40,7 @@ export default function OfferCard({
       <div className="px-4 py-3 flex flex-wrap gap-4 text-sm text-stone border-b border-border">
         {provider?.rating && (
           <span>
-            ⭐ {provider.rating} · {provider.completed_jobs} jobs
+            {provider.rating}/5 · {provider.completed_jobs} jobs
           </span>
         )}
         {bid.message && <span className="text-ink">{bid.message}</span>}

@@ -5,20 +5,15 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 
 public class DBConnectionManager {
-    private static volatile DBConnectionManager instance;
+    private static DBConnectionManager instance;
     private static final String DB_URL = "jdbc:sqlite:prizz_database.db";
 
     private DBConnectionManager() {
-
     }
 
-    public static DBConnectionManager getInstance() {
+    public static synchronized DBConnectionManager getInstance() {
         if (instance == null) {
-            synchronized (DBConnectionManager.class) {
-                if (instance == null) {
-                    instance = new DBConnectionManager();
-                }
-            }
+            instance = new DBConnectionManager();
         }
         return instance;
     }
@@ -28,9 +23,7 @@ public class DBConnectionManager {
             Class.forName("org.sqlite.JDBC");
             return DriverManager.getConnection(DB_URL);
         } catch (ClassNotFoundException e) {
-
-            return DriverManager.getConnection("jdbc:default:connection");
+            throw new SQLException("SQLite JDBC driver not found. Run with lib/*.", e);
         }
     }
 }
-

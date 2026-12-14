@@ -36,12 +36,18 @@ public class AsyncAuditService {
         return executorService.submit(task);
     }
 
-    public void scheduleReminder(String msg, int delaySeconds) {
+    public void scheduleReminder(String msg, int delayMillis) {
         ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
-        scheduler.schedule(() -> {
-            System.out.println("Reminder: " + msg);
+        try {
+            scheduler.schedule(() -> System.out.println("  Reminder: " + msg),
+                    delayMillis, TimeUnit.MILLISECONDS).get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (Exception e) {
+            System.err.println("  Reminder failed: " + e.getMessage());
+        } finally {
             scheduler.shutdown();
-        }, delaySeconds, TimeUnit.SECONDS);
+        }
     }
 
     public void shutdown() {

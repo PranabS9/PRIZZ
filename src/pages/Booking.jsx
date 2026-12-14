@@ -20,7 +20,7 @@ export default function BookingPage() {
   const [search] = useSearchParams()
   const showLocked = search.get('locked') === '1'
   const { booking, loading, reload } = useBooking(bookingId)
-  const { identity, isCustomer, isProvider } = useMode() // eslint-friendly role gates
+  const { identity, isCustomer, isProvider } = useMode()
   const [proofNote, setProofNote] = useState('')
   const [proofPhoto, setProofPhoto] = useState('')
   const [rating, setRating] = useState(5)
@@ -79,7 +79,7 @@ export default function BookingPage() {
 
         {booking.status === 'payment_pending' && isCustomer && !paymentDone && (
           <section className="panel-border p-6">
-            <p className="text-xs font-bold uppercase text-stone mb-2">Mock test payment — demo only</p>
+            <p className="text-xs font-bold uppercase text-stone mb-2">Mock test payment - demo only</p>
             <p className="mb-4">No real money moves. Structured for future Razorpay integration.</p>
             <button
               type="button"
@@ -108,7 +108,7 @@ export default function BookingPage() {
                   value={proofNote}
                   onChange={(e) => setProofNote(e.target.value)}
                 />
-                <label className="block text-sm font-bold uppercase">Photo (base64 or URL — demo)</label>
+                <label className="block text-sm font-bold uppercase">Photo (base64 or URL - demo)</label>
                 <input
                   className="w-full border-2 border-ink p-2 bg-paper text-sm"
                   value={proofPhoto}

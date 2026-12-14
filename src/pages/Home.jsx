@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom'
-import { useEffect, useState } from 'react'
 import AppShell from '../components/AppShell'
 import LiveIndicator from '../components/LiveIndicator'
 import ModeSwitcher from '../components/ModeSwitcher'
@@ -38,7 +37,7 @@ export default function Home() {
               </p>
             </div>
             <p className="text-stone max-w-md text-lg leading-relaxed">
-              Post a local requirement. Nearby providers compete with price, ETA, and service — you pick the offer.
+              Post a local requirement. Nearby providers compete with price, ETA, and service, and you pick the offer.
             </p>
             <div className="flex flex-wrap gap-3 items-center">
               <Link to="/customer/new" className="btn-primary text-lg px-8">
@@ -103,13 +102,13 @@ export default function Home() {
         <div className="panel-border p-8">
           <h2 className="prizz-display text-4xl mb-4">REQUEST</h2>
           <p className="text-stone leading-relaxed">
-            Describe what you need — chairs, labour, transport, repairs. Set a budget or let providers set the price.
+            Describe what you need: chairs, labour, transport, repairs. Set a budget or let providers set the price.
           </p>
         </div>
         <div className="border-l-4 border-prizz pl-6 py-4">
           <h2 className="prizz-display text-4xl mb-4">COMPETING OFFERS</h2>
           <p className="text-stone leading-relaxed">
-            Watch offers arrive in real time. Compare price, distance, ETA, and ratings — then lock one provider.
+            Watch offers arrive in real time. Compare price, distance, ETA, and ratings, then lock one provider.
           </p>
           <Link to={`/live/${LANDING_DEMO_REQUEST_ID}`} className="inline-block mt-6 font-bold uppercase underline">
             View demo live screen →

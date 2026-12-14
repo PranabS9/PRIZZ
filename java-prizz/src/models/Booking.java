@@ -16,7 +16,7 @@ public class Booking {
         this.requestId = requestId;
         this.customerId = customerId;
         this.providerId = providerId;
-        this.finalAmount = (finalAmount != null) ? finalAmount : 0.0;
+        this.finalAmount = (finalAmount != null && Double.isFinite(finalAmount) && finalAmount >= 0) ? finalAmount : 0.0;
         this.paymentCompleted = false;
         this.bookedAt = new Date();
     }

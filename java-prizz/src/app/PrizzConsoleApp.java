@@ -19,6 +19,7 @@ import generics.Result;
 import models.Bid;
 import models.Booking;
 import models.Customer;
+import models.ServiceProvider;
 import models.ServiceRequest;
 import models.User;
 import multithreading.AsyncAuditService;
@@ -58,9 +59,13 @@ public class PrizzConsoleApp {
         customerRegistry.put(c1.getUserId(), c1);
         customerRegistry.put(c2.getUserId(), c2);
 
-        uniqueCategories.add("Logistics & Transport");
-        uniqueCategories.add("Heavy Equipment Rigging");
-        uniqueCategories.add("Emergency Warehousing");
+        ServiceProvider sampleProvider = new ServiceProvider(201, "FastFreight Co", "dispatch@fastfreight.io", 400.0, 4.8);
+        sampleProvider.addSkill("Cold Chain");
+        sampleProvider.addSkill("Heavy Freight");
+
+        uniqueCategories.add("Logistics");
+        uniqueCategories.add("Heavy Freight");
+        uniqueCategories.add("Warehousing");
 
         ServiceRequest req1 = new ServiceRequest(501, 101, "Warehouse Pallet Transport",
                 "Move 150 pallets from Dock A to Central Warehouse", 600.0);
@@ -70,7 +75,7 @@ public class PrizzConsoleApp {
             dbHelper.initTables();
             dbHelper.seedSampleData(userDao, requestDao);
         } catch (DatabaseOperationException e) {
-            System.err.println("Database setup warning: " + e.getMessage());
+            System.err.println("Database warning: " + e.getMessage());
         }
 
         System.out.println("PRIZZ Logistics Marketplace");
@@ -91,6 +96,10 @@ public class PrizzConsoleApp {
             System.out.println(" 10. Exit");
             System.out.print("Enter choice (1-10): ");
 
+            if (!scanner.hasNextLine()) {
+                auditService.shutdown();
+                break;
+            }
             String input = scanner.nextLine().trim();
 
             try {
@@ -102,11 +111,13 @@ public class PrizzConsoleApp {
                         for (Map.Entry<Integer, Customer> entry : customerRegistry.entrySet()) {
                             System.out.println("  " + entry.getValue().getProfileSummary());
                         }
+                        System.out.println("  " + sampleProvider.getProfileSummary());
+                        System.out.println("  Categories: " + uniqueCategories);
                         pricingMatrix.displayMatrix();
                         double base = 500.0;
                         double adjusted = pricingMatrix.calculateAdjustedBudget(base, 2, 0);
                         System.out.printf("  Sample: Base $%.2f -> Emergency in Metro: $%.2f\n", base, adjusted);
-                        auditService.submitAuditTask("PRICING_CALCULATION", "Base: " + base + ", Adjusted: " + adjusted);
+                        auditService.submitAuditTask("RATE_CHECK", "Base: " + base + ", Adjusted: " + adjusted);
                         break;
 
                     case 2:
@@ -115,12 +126,17 @@ public class PrizzConsoleApp {
                                 "Same day van needed", 3500.0);
                         dispatcherQueue.enqueueEmergencyRequest(emergencyReq);
                         System.out.println("  Added urgent request at front. Pending: " + dispatcherQueue.pendingCount());
-                        ServiceRequest dispatched = dispatcherQueue.dispatchNext();
-                        System.out.println("  Dispatched next: " + dispatched);
+                        if (dispatcherQueue.hasPending()) {
+                            ServiceRequest dispatched = dispatcherQueue.dispatchNext();
+                            System.out.println("  Dispatched next: " + dispatched);
+                        } else {
+                            System.out.println("  No pending requests.");
+                        }
                         break;
 
                     case 3:
                         System.out.println("\nLive Bidding Simulation");
+                        liveBids.clear();
                         BidBuffer buffer = new BidBuffer(3);
                         BidProducer producer = new BidProducer(buffer, 501, 4);
                         BidConsumer consumer = new BidConsumer(buffer, liveBids);
@@ -130,29 +146,36 @@ public class PrizzConsoleApp {
                         producerThread.start();
 
                         producerThread.join();
-                        Thread.sleep(400);
+                        int waitedMs = 0;
+                        while (buffer.getQueueSize() > 0 && waitedMs < 2000) {
+                            Thread.sleep(20);
+                            waitedMs += 20;
+                        }
                         consumer.interrupt();
                         consumer.join();
 
                         System.out.println("  Total bids received: " + liveBids.size());
                         Future<Double> totalFuture = auditService.calculateTotalAsync(liveBids);
                         System.out.printf("  Total quoted amount: $%.2f\n", totalFuture.get());
-                        auditService.scheduleReminder("Check new bids for Request #501", 1);
-                        auditService.submitAuditTask("CONCURRENT_BIDDING", "Total bids captured: " + liveBids.size());
+                        auditService.scheduleReminder("Check new bids for Request #501", 150);
+                        auditService.submitAuditTask("LIVE_BIDDING", "Total bids: " + liveBids.size());
                         break;
 
                     case 4:
                         System.out.println("\nWinning and Sorted Bids");
                         seedBidsIfEmpty(liveBids);
-
+                        bidPriorityQueue.clear();
                         for (Bid b : liveBids) {
                             bidPriorityQueue.addBid(b);
                         }
+                        System.out.println("  Queue size: " + bidPriorityQueue.size());
                         System.out.println("  Current bids:");
                         bidPriorityQueue.printAllRankedBids();
 
+                        System.out.println("  Top peek: " + bidPriorityQueue.peekWinningBid());
                         Bid winningBid = bidPriorityQueue.pollWinningBid();
-                        System.out.println("  Lowest bid: " + winningBid);
+                        System.out.println("  Lowest bid polled: " + winningBid);
+                        System.out.println("  Remaining in queue: " + (bidPriorityQueue.isEmpty() ? 0 : bidPriorityQueue.size()));
 
                         System.out.println("  Bids from highest to lowest:");
                         liveBids.sort(BidComparators.BY_PRICE_DESC);
@@ -183,11 +206,13 @@ public class PrizzConsoleApp {
                         System.out.println("  Within budget ($" + budgetCeiling + "): " + parts.get(true).size()
                                 + " | Above budget: " + parts.get(false).size());
 
-                        Optional<Bid> minBid = analyticsEngine.findLowestBid(liveBids);
-                        minBid.ifPresent(b -> System.out.println("  Cheapest bid: " + b));
+                        analyticsEngine.findLowestBid(liveBids).ifPresent(b -> System.out.println("  Cheapest bid: " + b));
+                        analyticsEngine.findHighestBid(liveBids).ifPresent(b -> System.out.println("  Highest bid: " + b));
+                        analyticsEngine.findFirstForRequest(liveBids, 501).ifPresent(b -> System.out.println("  First for #501: " + b));
 
                         System.out.println("  Any bid under $200: " + analyticsEngine.hasBidUnder(liveBids, 200.0));
-                        System.out.println("  All proposals: " + analyticsEngine.joinProposalText(liveBids));
+                        System.out.println("  Unique proposals: " + analyticsEngine.extractUniqueProposals(liveBids));
+                        System.out.println("  Joined proposals: " + analyticsEngine.joinProposalText(liveBids));
                         System.out.println("  Top slice (2nd and 3rd): " + analyticsEngine.getBidSlice(liveBids, 1, 2));
                         System.out.println("  " + analyticsEngine.buildTimestampedSummary(liveBids));
                         break;
@@ -250,7 +275,7 @@ public class PrizzConsoleApp {
                 System.err.println("Thread interrupted: " + e.getMessage());
                 Thread.currentThread().interrupt();
             } catch (ExecutionException e) {
-                System.err.println("Callable task failed: " + e.getMessage());
+                System.err.println("Background task failed: " + e.getMessage());
             } catch (IOException e) {
                 System.err.println("File error: " + e.getMessage());
             } catch (Exception e) {
@@ -271,6 +296,13 @@ public class PrizzConsoleApp {
 
     private static void runDatabaseMenu(Scanner scanner, DatabaseHelper dbHelper, UserDAO userDao, RequestDAO requestDao) {
         System.out.println("\nDatabase Requests");
+        try {
+            userDao.findAll();
+        } catch (DatabaseOperationException e) {
+            System.err.println("Database unavailable: " + e.getMessage());
+            return;
+        }
+
         System.out.println("  1. View all users");
         System.out.println("  2. View all requests");
         System.out.println("  3. Add new request");
@@ -280,7 +312,10 @@ public class PrizzConsoleApp {
         System.out.println("  7. Check database info");
         System.out.print("Pick an option (1-7): ");
 
-        int sub = readInt(scanner);
+        Integer sub = readPositiveInt(scanner, true);
+        if (sub == null) {
+            return;
+        }
         try {
             switch (sub) {
                 case 1:
@@ -291,36 +326,48 @@ public class PrizzConsoleApp {
                     break;
                 case 2:
                     List<ServiceRequest> list = requestDao.findAll();
-                    for (ServiceRequest r : list) {
-                        System.out.println("  " + r);
+                    if (list.isEmpty()) {
+                        System.out.println("  No requests found.");
+                    } else {
+                        for (ServiceRequest r : list) {
+                            System.out.println("  " + r);
+                        }
                     }
                     break;
                 case 3:
                     System.out.print("Request ID: ");
-                    int reqId = readInt(scanner);
-                    System.out.print("Customer ID (e.g. 101): ");
-                    int custId = readInt(scanner);
-                    System.out.print("Title: ");
-                    String title = scanner.nextLine().trim();
-                    System.out.print("Description: ");
-                    String desc = scanner.nextLine().trim();
-                    System.out.print("Budget: ");
-                    double budget = readDouble(scanner);
-                    if (reqId <= 0 || custId <= 0 || title.isEmpty() || budget <= 0) {
-                        System.out.println("Invalid ID, title, or budget.");
-                        break;
-                    }
+                    Integer reqId = readPositiveInt(scanner, false);
+                    if (reqId == null) return;
                     if (requestDao.findById(reqId) != null) {
-                        System.out.println(Result.failure("Request ID #" + reqId + " already exists"));
+                        System.out.println(Result.failure("Request ID #" + reqId + " already exists."));
                         break;
                     }
+                    System.out.print("Customer ID (e.g. 101): ");
+                    Integer custId = readPositiveInt(scanner, false);
+                    if (custId == null) return;
+                    User customer = userDao.findById(custId);
+                    if (!(customer instanceof Customer)) {
+                        System.out.println(Result.failure("Customer #" + custId + " does not exist."));
+                        break;
+                    }
+                    System.out.print("Title: ");
+                    String title = readNonEmptyText(scanner, "Title");
+                    if (title == null) return;
+                    System.out.print("Description: ");
+                    String desc = readLineOrNull(scanner);
+                    if (desc == null) return;
+                    System.out.print("Budget: ");
+                    Double budget = readPositiveDouble(scanner);
+                    if (budget == null) return;
+
                     ServiceRequest newReq = new ServiceRequest(reqId, custId, title, desc, budget);
                     requestDao.create(newReq);
-                    System.out.println(Result.success("Saved request to database", newReq));
+                    System.out.println(Result.success("Saved request", newReq));
                     break;
                 case 4:
                     System.out.print("Enter Request ID: ");
-                    int findId = readInt(scanner);
+                    Integer findId = readPositiveInt(scanner, false);
+                    if (findId == null) return;
                     ServiceRequest found = requestDao.findById(findId);
                     if (found != null) {
                         System.out.println(Result.success("Request found", found));
@@ -330,23 +377,29 @@ public class PrizzConsoleApp {
                     break;
                 case 5:
                     System.out.print("Enter Request ID to update: ");
-                    int updId = readInt(scanner);
+                    Integer updId = readPositiveInt(scanner, false);
+                    if (updId == null) return;
                     ServiceRequest existing = requestDao.findById(updId);
                     if (existing == null) {
-                        System.out.println("Request not found.");
+                        System.out.println(Result.failure("Request #" + updId + " not found."));
                         break;
                     }
                     System.out.print("New status (OPEN, ACCEPTED, IN_PROGRESS, COMPLETED, CANCELLED): ");
-                    String statusText = scanner.nextLine().trim().toUpperCase();
-                    existing.setStatus(RequestStatus.valueOf(statusText));
+                    String statusText = readLineOrNull(scanner);
+                    if (statusText == null || statusText.isEmpty()) {
+                        System.out.println("Status cannot be empty.");
+                        break;
+                    }
+                    existing.setStatus(RequestStatus.valueOf(statusText.toUpperCase()));
                     requestDao.update(existing);
                     System.out.println("Updated: " + existing);
                     break;
                 case 6:
                     System.out.print("Enter Request ID to delete: ");
-                    int delId = readInt(scanner);
+                    Integer delId = readPositiveInt(scanner, false);
+                    if (delId == null) return;
                     requestDao.delete(delId);
-                    System.out.println("Deleted request #" + delId + " if it existed.");
+                    System.out.println("Deleted request #" + delId + ".");
                     break;
                 case 7:
                     dbHelper.printMetadata();
@@ -365,50 +418,72 @@ public class PrizzConsoleApp {
                                               BookingDAO bookingDao, TransactionManager txManager) {
         System.out.println("\nBooking and Payment");
         try {
+            List<User> users = userDao.findAll();
             System.out.println("Current users in DB:");
-            for (User u : userDao.findAll()) {
+            for (User u : users) {
                 System.out.println("  " + u);
             }
 
             System.out.print("Booking ID (e.g. 1001): ");
-            int bookingId = readInt(scanner);
+            Integer bookingId = readPositiveInt(scanner, false);
+            if (bookingId == null) return;
             System.out.print("Request ID (e.g. 501): ");
-            int requestId = readInt(scanner);
+            Integer requestId = readPositiveInt(scanner, false);
+            if (requestId == null) return;
             System.out.print("Customer ID (e.g. 101): ");
-            int customerId = readInt(scanner);
+            Integer customerId = readPositiveInt(scanner, false);
+            if (customerId == null) return;
             System.out.print("Provider ID (e.g. 201): ");
-            int providerId = readInt(scanner);
+            Integer providerId = readPositiveInt(scanner, false);
+            if (providerId == null) return;
             System.out.print("Payment Amount: ");
-            double amount = readDouble(scanner);
+            Double amount = readPositiveDouble(scanner);
+            if (amount == null) return;
 
-            if (amount <= 0) {
-                System.out.println(Result.failure("Amount must be positive."));
+            ServiceRequest req = requestDao.findById(requestId);
+            if (req == null) {
+                System.out.println(Result.failure("Request #" + requestId + " does not exist."));
                 return;
             }
-            if (userDao.findById(providerId) == null) {
+            User custUser = userDao.findById(customerId);
+            if (!(custUser instanceof Customer)) {
+                System.out.println(Result.failure("Customer #" + customerId + " does not exist."));
+                return;
+            }
+            User provUser = userDao.findById(providerId);
+            if (!(provUser instanceof ServiceProvider)) {
                 System.out.println(Result.failure("Provider #" + providerId + " does not exist."));
                 return;
             }
-
             Booking existingBooking = bookingDao.findById(bookingId);
             if (existingBooking != null && Boolean.TRUE.equals(existingBooking.getPaymentCompleted())) {
                 System.out.println(Result.failure("Booking #" + bookingId + " is already paid."));
                 return;
             }
+            boolean createdNow = false;
             if (existingBooking == null) {
                 Booking b = new Booking(bookingId, requestId, customerId, providerId, amount);
                 bookingDao.create(b);
+                createdNow = true;
             }
 
-            boolean paid = txManager.executeBookingPayment(bookingId, customerId, providerId, amount);
-            if (paid) {
-                ServiceRequest sr = requestDao.findById(requestId);
-                if (sr != null) {
-                    sr.setStatus(RequestStatus.ACCEPTED);
-                    requestDao.update(sr);
+            try {
+                boolean paid = txManager.executeBookingPayment(bookingId, customerId, providerId, amount);
+                if (paid) {
+                    req.setStatus(RequestStatus.ACCEPTED);
+                    requestDao.update(req);
+                    Booking updated = bookingDao.findById(bookingId);
+                    System.out.println(Result.success("Payment completed", updated));
                 }
-                Booking updated = bookingDao.findById(bookingId);
-                System.out.println(Result.success("Escrow payment committed", updated));
+            } catch (InsufficientFundsException | DatabaseOperationException e) {
+                if (createdNow) {
+                    try {
+                        bookingDao.delete(bookingId);
+                    } catch (DatabaseOperationException cleanupErr) {
+                        System.err.println("Cleanup failed: " + cleanupErr.getMessage());
+                    }
+                }
+                throw e;
             }
 
             System.out.println("Bookings in DB:");
@@ -416,30 +491,70 @@ public class PrizzConsoleApp {
                 System.out.println("  " + b);
             }
         } catch (InsufficientFundsException e) {
-            System.err.println("Transaction stopped: " + e.getMessage());
+            System.err.println("Payment stopped: " + e.getMessage());
         } catch (DatabaseOperationException e) {
             System.err.println("Transaction failed: " + e.getMessage());
         }
     }
 
-    private static int readInt(Scanner scanner) {
+    private static String readLineOrNull(Scanner scanner) {
+        if (!scanner.hasNextLine()) {
+            return null;
+        }
+        return scanner.nextLine().trim();
+    }
+
+    private static String readNonEmptyText(Scanner scanner, String label) {
         while (true) {
-            String text = scanner.nextLine().trim();
+            String text = readLineOrNull(scanner);
+            if (text == null) {
+                return null;
+            }
+            if (!text.isEmpty()) {
+                return text;
+            }
+            System.out.print(label + " cannot be empty. Enter again: ");
+        }
+    }
+
+    private static Integer readPositiveInt(Scanner scanner, boolean allowMenuRangeOnly) {
+        while (true) {
+            String text = readLineOrNull(scanner);
+            if (text == null) {
+                return null;
+            }
             try {
-                return Integer.parseInt(text);
+                int val = Integer.parseInt(text);
+                if (val <= 0) {
+                    System.out.print("Enter a positive integer: ");
+                    continue;
+                }
+                return val;
             } catch (NumberFormatException e) {
-                System.out.print("Enter a valid integer: ");
+                if (allowMenuRangeOnly) {
+                    System.out.println("Invalid DB action.");
+                    return null;
+                }
+                System.out.print("Enter a valid positive integer: ");
             }
         }
     }
 
-    private static double readDouble(Scanner scanner) {
+    private static Double readPositiveDouble(Scanner scanner) {
         while (true) {
-            String text = scanner.nextLine().trim();
+            String text = readLineOrNull(scanner);
+            if (text == null) {
+                return null;
+            }
             try {
-                return Double.parseDouble(text);
+                double val = Double.parseDouble(text);
+                if (!Double.isFinite(val) || val <= 0) {
+                    System.out.print("Enter a positive finite number: ");
+                    continue;
+                }
+                return val;
             } catch (NumberFormatException e) {
-                System.out.print("Enter a valid decimal number: ");
+                System.out.print("Enter a valid positive number: ");
             }
         }
     }

@@ -34,6 +34,10 @@ public class BidPriorityQueue {
         return priorityQueue.isEmpty();
     }
 
+    public void clear() {
+        priorityQueue.clear();
+    }
+
     public void printAllRankedBids() {
         Iterator<Bid> iterator = priorityQueue.iterator();
         int rank = 1;

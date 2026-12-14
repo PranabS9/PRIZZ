@@ -14,7 +14,7 @@ public class Bid implements Comparable<Bid> {
         this.bidId = bidId;
         this.requestId = requestId;
         this.providerId = providerId;
-        this.bidAmount = (bidAmount != null) ? bidAmount : 0.0;
+        this.bidAmount = (bidAmount != null && Double.isFinite(bidAmount)) ? bidAmount : 0.0;
         this.proposalMessage = proposalMessage;
         this.submittedAt = (submittedAt != null) ? submittedAt : new Date();
     }

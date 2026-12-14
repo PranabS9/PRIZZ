@@ -73,14 +73,13 @@ export function ProviderOfferPage() {
   const [services, setServices] = useState('Delivery, Pickup, Setup')
   const [error, setError] = useState(null)
   
-  // Auto-simulator for demo purposes
   useEffect(() => {
     if (!request || !request.is_demo_seed) return
     const lockedStatus = ['payment_pending', 'confirmed', 'in_progress', 'proof_submitted', 'completed']
     if (lockedStatus.includes(request.status)) return
     const timer = setInterval(() => {
       simulateNewOffer(request.id)
-    }, 8000) // spawn a competitor bid every 8 seconds
+    }, 8000)
     return () => clearInterval(timer)
   }, [request])
 
@@ -88,7 +87,6 @@ export function ProviderOfferPage() {
   const lowestBidId = sortedBids.length > 0 ? sortedBids[0].id : null
   const locked = request && !['open', 'bidding'].includes(request.status)
 
-  // Find if current provider has a bid
   const myBid = bids.find(b => b.provider_id === DEMO_PROVIDER_ID)
 
   const send = async () => {
@@ -102,7 +100,7 @@ export function ProviderOfferPage() {
         message,
         includedServices: services.split(',').map((s) => s.trim()).filter(Boolean),
       })
-      setAmount('') // reset amount for counter-offer
+      setAmount('')
     } catch (e) {
       setError(e.message)
     }
@@ -113,7 +111,6 @@ export function ProviderOfferPage() {
   return (
     <AppShell>
       <div className="max-w-7xl mx-auto px-4 py-8 pb-24 grid lg:grid-cols-2 gap-8">
-        {/* Left side: Live Market */}
         <div className="space-y-6">
            <Link to="/provider" className="text-sm font-bold uppercase underline">
              ← Back to Open Requests
@@ -152,7 +149,6 @@ export function ProviderOfferPage() {
            )}
         </div>
 
-        {/* Right side: Bid Form */}
         <div>
           <div className="panel-border p-6 bg-signal/10 sticky top-[80px]">
              <h2 className="prizz-display text-3xl mb-4">
@@ -228,7 +224,6 @@ export function ProviderEarnings() {
   useEffect(() => {
     fetchAdminSnapshot()
       .then((data) => {
-        // filter bookings for DEMO_PROVIDER_ID
         const providerBookings = data.allBookings.filter((b) => b.provider_id === DEMO_PROVIDER_ID && ['completed', 'confirmed'].includes(b.status))
         const total = providerBookings.reduce((sum, b) => sum + Number(b.provider_amount), 0)
         setEarnings(total)

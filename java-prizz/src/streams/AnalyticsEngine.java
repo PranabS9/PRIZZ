@@ -30,12 +30,6 @@ public class AnalyticsEngine {
                 ));
     }
 
-    public DoubleSummaryStatistics getBidStatistics(List<Bid> bids) {
-        return bids.stream()
-                .mapToDouble(Bid::getBidAmount)
-                .summaryStatistics();
-    }
-
     public List<String> extractUniqueProposals(List<Bid> bids) {
         return bids.stream()
                 .map(Bid::getProposalMessage)
@@ -92,11 +86,13 @@ public class AnalyticsEngine {
     }
 
     public String buildTimestampedSummary(List<Bid> bids) {
+        String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm:ss"));
+        if (bids == null || bids.isEmpty()) {
+            return "Report at " + time + " | No bids available";
+        }
         DoubleSummaryStatistics stats = bids.stream()
                 .collect(Collectors.summarizingDouble(Bid::getBidAmount));
-        String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm:ss"));
         return String.format("Report at %s | Count: %d | Min: $%.2f | Max: $%.2f | Avg: $%.2f",
                 time, stats.getCount(), stats.getMin(), stats.getMax(), stats.getAverage());
     }
 }
-

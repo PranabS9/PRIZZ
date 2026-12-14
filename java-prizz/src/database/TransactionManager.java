@@ -17,11 +17,14 @@ public class TransactionManager {
 
     public boolean executeBookingPayment(int bookingId, int customerId, int providerId, double amount)
             throws DatabaseOperationException, InsufficientFundsException {
+        if (!Double.isFinite(amount) || amount <= 0) {
+            throw new DatabaseOperationException("Payment amount must be a positive number.");
+        }
 
         String sqlCheckBalance = "SELECT wallet_balance FROM users WHERE user_id = ?";
         String sqlDeductCustomer = "UPDATE users SET wallet_balance = wallet_balance - ? WHERE user_id = ?";
         String sqlCreditProvider = "UPDATE users SET wallet_balance = wallet_balance + ? WHERE user_id = ?";
-        String sqlUpdateBooking = "UPDATE bookings SET payment_completed = true WHERE booking_id = ?";
+        String sqlUpdateBooking = "UPDATE bookings SET payment_completed = 1 WHERE booking_id = ?";
 
         Connection conn = null;
         PreparedStatement psCheck = null;
@@ -32,7 +35,6 @@ public class TransactionManager {
 
         try {
             conn = connectionManager.getConnection();
-
             conn.setAutoCommit(false);
 
             psCheck = conn.prepareStatement(sqlCheckBalance);
@@ -52,28 +54,31 @@ public class TransactionManager {
             psDeduct = conn.prepareStatement(sqlDeductCustomer);
             psDeduct.setDouble(1, amount);
             psDeduct.setInt(2, customerId);
-            psDeduct.executeUpdate();
+            if (psDeduct.executeUpdate() == 0) {
+                throw new DatabaseOperationException("Could not deduct from customer #" + customerId);
+            }
 
             psCredit = conn.prepareStatement(sqlCreditProvider);
             psCredit.setDouble(1, amount);
             psCredit.setInt(2, providerId);
-            psCredit.executeUpdate();
+            if (psCredit.executeUpdate() == 0) {
+                throw new DatabaseOperationException("Provider not found with ID: " + providerId);
+            }
 
             psBooking = conn.prepareStatement(sqlUpdateBooking);
             psBooking.setInt(1, bookingId);
-            psBooking.executeUpdate();
+            if (psBooking.executeUpdate() == 0) {
+                throw new DatabaseOperationException("Booking not found with ID: " + bookingId);
+            }
 
             conn.commit();
             return true;
 
+        } catch (InsufficientFundsException | DatabaseOperationException e) {
+            rollbackQuietly(conn);
+            throw e;
         } catch (SQLException e) {
-            if (conn != null) {
-                try {
-                    conn.rollback();
-                } catch (SQLException ex) {
-                    System.err.println("Rollback failed: " + ex.getMessage());
-                }
-            }
+            rollbackQuietly(conn);
             throw new DatabaseOperationException("Transaction failed and was rolled back: " + e.getMessage(), e);
         } finally {
             try {
@@ -91,5 +96,14 @@ public class TransactionManager {
             }
         }
     }
-}
 
+    private void rollbackQuietly(Connection conn) {
+        if (conn != null) {
+            try {
+                conn.rollback();
+            } catch (SQLException ex) {
+                System.err.println("Rollback failed: " + ex.getMessage());
+            }
+        }
+    }
+}

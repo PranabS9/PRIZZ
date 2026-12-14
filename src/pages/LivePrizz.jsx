@@ -4,7 +4,6 @@ import AppShell from '../components/AppShell'
 import Countdown from '../components/Countdown'
 import LiveIndicator from '../components/LiveIndicator'
 import OfferCard from '../components/OfferCard'
-import { SupabaseBanner } from '../components/SupabaseBanner'
 import { useBids } from '../hooks/useBids'
 import { useRequest } from '../hooks/useRequest'
 import { useCountdown } from '../hooks/useCountdown'
@@ -33,12 +32,11 @@ export default function LivePrizz() {
 
   const locked = request && !['open', 'bidding'].includes(request.status)
 
-  // Auto-simulator for demo purposes
   useEffect(() => {
     if (!request || !request.is_demo_seed || locked) return
     const timer = setInterval(() => {
       simulateNewOffer(request.id)
-    }, 6000) // spawn a new bid every 6 seconds
+    }, 6000)
     return () => clearInterval(timer)
   }, [request, locked])
 
@@ -79,7 +77,6 @@ export default function LivePrizz() {
 
   return (
     <AppShell>
-      {/* Sticky Header Section */}
       <div className="sticky top-[68px] z-30 bg-paper/95 backdrop-blur-sm border-b-2 border-ink shadow-sm">
         <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -157,7 +154,6 @@ export default function LivePrizz() {
                   </div>
                 )}
 
-                {/* Render bids with the lowest logic highlighted */}
                 {bids.map((bid) => (
                   <OfferCard
                     key={bid.id}

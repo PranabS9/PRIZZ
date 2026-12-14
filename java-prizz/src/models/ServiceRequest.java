@@ -17,7 +17,7 @@ public class ServiceRequest {
         this.customerId = customerId;
         this.title = title;
         this.description = description;
-        this.budget = budget;
+        this.budget = (budget != null && Double.isFinite(budget) && budget >= 0) ? budget : 0.0;
         this.status = RequestStatus.OPEN;
         this.createdAt = new Date();
     }

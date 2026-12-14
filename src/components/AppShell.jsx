@@ -1,10 +1,7 @@
 import { Link } from 'react-router-dom'
-import { useMode } from '../context/ModeContext'
-import { MODES } from '../lib/constants'
 import ModeSwitcher from './ModeSwitcher'
 
 export default function AppShell({ children, compact = false }) {
-  const { mode } = useMode()
 
   return (
     <div className="min-h-screen bg-paper text-ink flex flex-col">

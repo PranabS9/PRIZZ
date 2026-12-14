@@ -27,7 +27,7 @@ export default function NotificationPanel({ compact }) {
         {items.slice(0, 5).map((n) => (
           <li key={n.id} className="text-sm border-l-4 border-prizz pl-2">
             <span className="font-bold">{n.title}</span>
-            {n.body && <span className="text-stone"> — {n.body}</span>}
+            {n.body && <span className="text-stone"> - {n.body}</span>}
           </li>
         ))}
       </ul>

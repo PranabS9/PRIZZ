@@ -1,6 +1,3 @@
--- PRIZZ demo schema (no Supabase Auth)
--- Run in Supabase SQL Editor, then enable Realtime on: requests, bids, bookings, messages, notifications
-
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
 CREATE TABLE IF NOT EXISTS provider_profiles (
@@ -137,7 +134,6 @@ CREATE POLICY "demo_all_messages" ON messages FOR ALL USING (true) WITH CHECK (t
 CREATE POLICY "demo_all_notifications" ON notifications FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "demo_all_providers" ON provider_profiles FOR ALL USING (true) WITH CHECK (true);
 
--- Enable Realtime (run if tables are not already in publication)
 ALTER PUBLICATION supabase_realtime ADD TABLE requests;
 ALTER PUBLICATION supabase_realtime ADD TABLE bids;
 ALTER PUBLICATION supabase_realtime ADD TABLE bookings;

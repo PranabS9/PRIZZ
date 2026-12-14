@@ -97,7 +97,7 @@ export function CustomerProfile() {
         <div className="panel-border p-6">
           <p className="font-bold uppercase">Demo customer</p>
           <p className="text-stone mt-2">demo_customer_001</p>
-          <p className="text-sm text-stone mt-4">No authentication — demo identity only.</p>
+          <p className="text-sm text-stone mt-4">No authentication, demo identity only.</p>
         </div>
       </div>
       <MobileNav variant="customer" />

@@ -47,15 +47,7 @@ public class RequestDAO implements GenericDAO<ServiceRequest, Integer> {
             ps.setInt(1, id);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    ServiceRequest req = new ServiceRequest(
-                            rs.getInt("request_id"),
-                            rs.getInt("customer_id"),
-                            rs.getString("title"),
-                            rs.getString("description"),
-                            rs.getDouble("budget")
-                    );
-                    req.setStatus(RequestStatus.valueOf(rs.getString("status")));
-                    return req;
+                    return mapRow(rs);
                 }
             }
             return null;
@@ -73,15 +65,7 @@ public class RequestDAO implements GenericDAO<ServiceRequest, Integer> {
              ResultSet rs = ps.executeQuery()) {
 
             while (rs.next()) {
-                ServiceRequest req = new ServiceRequest(
-                        rs.getInt("request_id"),
-                        rs.getInt("customer_id"),
-                        rs.getString("title"),
-                        rs.getString("description"),
-                        rs.getDouble("budget")
-                );
-                req.setStatus(RequestStatus.valueOf(rs.getString("status")));
-                list.add(req);
+                list.add(mapRow(rs));
             }
             return list;
         } catch (SQLException e) {
@@ -101,7 +85,10 @@ public class RequestDAO implements GenericDAO<ServiceRequest, Integer> {
             ps.setString(4, req.getStatus().name());
             ps.setInt(5, req.getRequestId());
 
-            ps.executeUpdate();
+            int rows = ps.executeUpdate();
+            if (rows == 0) {
+                throw new DatabaseOperationException("Request #" + req.getRequestId() + " not found for update.");
+            }
         } catch (SQLException e) {
             throw new DatabaseOperationException("Failed to update request #" + req.getRequestId() + ": " + e.getMessage(), e);
         }
@@ -114,10 +101,24 @@ public class RequestDAO implements GenericDAO<ServiceRequest, Integer> {
              PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setInt(1, id);
-            ps.executeUpdate();
+            int rows = ps.executeUpdate();
+            if (rows == 0) {
+                throw new DatabaseOperationException("Request #" + id + " not found for delete.");
+            }
         } catch (SQLException e) {
             throw new DatabaseOperationException("Failed to delete request #" + id + ": " + e.getMessage(), e);
         }
     }
-}
 
+    private ServiceRequest mapRow(ResultSet rs) throws SQLException {
+        ServiceRequest req = new ServiceRequest(
+                rs.getInt("request_id"),
+                rs.getInt("customer_id"),
+                rs.getString("title"),
+                rs.getString("description"),
+                rs.getDouble("budget")
+        );
+        req.setStatus(RequestStatus.valueOf(rs.getString("status")));
+        return req;
+    }
+}

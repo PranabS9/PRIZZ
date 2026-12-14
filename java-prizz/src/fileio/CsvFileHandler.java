@@ -15,7 +15,8 @@ public class CsvFileHandler {
             writer.newLine();
 
             for (Bid bid : bids) {
-                String sanitizedMsg = bid.getProposalMessage().replace("\"", "\"\"");
+                String rawMsg = (bid.getProposalMessage() != null) ? bid.getProposalMessage() : "";
+                String sanitizedMsg = rawMsg.replace("\"", "\"\"");
                 String line = String.format("%d,%d,%d,%.2f,\"%s\"",
                         bid.getBidId(),
                         bid.getRequestId(),
@@ -28,40 +29,20 @@ public class CsvFileHandler {
         }
     }
 
-    public static List<String> readCsvRawLines(String filePath) throws IOException {
-        List<String> records = new ArrayList<>();
-        File file = new File(filePath);
-        if (!file.exists()) {
-            return records;
-        }
-
-        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
-            String line;
-            boolean isHeader = true;
-            while ((line = reader.readLine()) != null) {
-                if (isHeader) {
-                    isHeader = false;
-                    continue;
-                }
-                if (!line.trim().isEmpty()) {
-                    records.add(line);
-                }
-            }
-        }
-        return records;
-    }
-
     public static List<Bid> importBidsFromCsv(String filePath) throws IOException {
         List<Bid> bids = new ArrayList<>();
         File file = new File(filePath);
         if (!file.exists()) {
+            System.out.println("  CSV file not found: " + filePath);
             return bids;
         }
 
         try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
             String line;
             boolean header = true;
+            int lineNum = 0;
             while ((line = reader.readLine()) != null) {
+                lineNum++;
                 if (header) {
                     header = false;
                     continue;
@@ -71,6 +52,7 @@ public class CsvFileHandler {
                 }
                 String[] parts = line.split(",", 5);
                 if (parts.length < 5) {
+                    System.err.println("  Skipped CSV line " + lineNum + ": expected 5 columns");
                     continue;
                 }
                 try {
@@ -78,12 +60,17 @@ public class CsvFileHandler {
                     int reqId = Integer.parseInt(parts[1].trim());
                     int provId = Integer.parseInt(parts[2].trim());
                     double amt = Double.parseDouble(parts[3].trim());
+                    if (!Double.isFinite(amt) || amt <= 0) {
+                        System.err.println("  Skipped CSV line " + lineNum + ": invalid bid amount");
+                        continue;
+                    }
                     String msg = parts[4].trim();
                     if (msg.startsWith("\"") && msg.endsWith("\"") && msg.length() >= 2) {
                         msg = msg.substring(1, msg.length() - 1).replace("\"\"", "\"");
                     }
                     bids.add(new Bid(bidId, reqId, provId, amt, msg, new Date()));
-                } catch (NumberFormatException ignored) {
+                } catch (NumberFormatException e) {
+                    System.err.println("  Skipped CSV line " + lineNum + ": " + e.getMessage());
                 }
             }
         }
@@ -96,4 +83,3 @@ public class CsvFileHandler {
         }
     }
 }
-

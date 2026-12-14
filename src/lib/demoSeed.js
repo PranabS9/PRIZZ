@@ -55,7 +55,7 @@ export async function seedBaseScenario() {
     customer_id: DEMO_CUSTOMER_ID,
     category: 'Events',
     title: 'Need 150 chairs tonight',
-    description: 'Demo listing — plastic chairs with delivery and pickup for a local event.',
+    description: 'Demo listing - plastic chairs with delivery and pickup for a local event.',
     quantity: 150,
     scheduled_date: new Date().toISOString().slice(0, 10),
     start_time: '18:00',

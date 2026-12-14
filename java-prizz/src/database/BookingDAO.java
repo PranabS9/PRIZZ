@@ -43,15 +43,7 @@ public class BookingDAO implements GenericDAO<Booking, Integer> {
             ps.setInt(1, id);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    Booking b = new Booking(
-                            rs.getInt("booking_id"),
-                            rs.getInt("request_id"),
-                            rs.getInt("customer_id"),
-                            rs.getInt("provider_id"),
-                            rs.getDouble("final_amount")
-                    );
-                    b.setPaymentCompleted(rs.getBoolean("payment_completed"));
-                    return b;
+                    return mapRow(rs);
                 }
             }
             return null;
@@ -68,15 +60,7 @@ public class BookingDAO implements GenericDAO<Booking, Integer> {
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
-                Booking b = new Booking(
-                        rs.getInt("booking_id"),
-                        rs.getInt("request_id"),
-                        rs.getInt("customer_id"),
-                        rs.getInt("provider_id"),
-                        rs.getDouble("final_amount")
-                );
-                b.setPaymentCompleted(rs.getBoolean("payment_completed"));
-                list.add(b);
+                list.add(mapRow(rs));
             }
             return list;
         } catch (SQLException e) {
@@ -92,7 +76,10 @@ public class BookingDAO implements GenericDAO<Booking, Integer> {
             ps.setDouble(1, b.getFinalAmount());
             ps.setBoolean(2, b.getPaymentCompleted());
             ps.setInt(3, b.getBookingId());
-            ps.executeUpdate();
+            int rows = ps.executeUpdate();
+            if (rows == 0) {
+                throw new DatabaseOperationException("Booking #" + b.getBookingId() + " not found for update.");
+            }
         } catch (SQLException e) {
             throw new DatabaseOperationException("Failed to update booking #" + b.getBookingId() + ": " + e.getMessage(), e);
         }
@@ -104,9 +91,24 @@ public class BookingDAO implements GenericDAO<Booking, Integer> {
         try (Connection conn = db.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, id);
-            ps.executeUpdate();
+            int rows = ps.executeUpdate();
+            if (rows == 0) {
+                throw new DatabaseOperationException("Booking #" + id + " not found for delete.");
+            }
         } catch (SQLException e) {
             throw new DatabaseOperationException("Failed to delete booking #" + id + ": " + e.getMessage(), e);
         }
+    }
+
+    private Booking mapRow(ResultSet rs) throws SQLException {
+        Booking b = new Booking(
+                rs.getInt("booking_id"),
+                rs.getInt("request_id"),
+                rs.getInt("customer_id"),
+                rs.getInt("provider_id"),
+                rs.getDouble("final_amount")
+        );
+        b.setPaymentCompleted(rs.getBoolean("payment_completed"));
+        return b;
     }
 }

@@ -13,6 +13,9 @@ public class PricingMatrix {
     }
 
     public double calculateAdjustedBudget(double baseBudget, int urgencyTier, int zoneIndex) {
+        if (!Double.isFinite(baseBudget) || baseBudget < 0) {
+            throw new IllegalArgumentException("Base budget must be non-negative.");
+        }
         if (urgencyTier < 0 || urgencyTier >= rateMultipliers.length) {
             throw new IllegalArgumentException("Invalid urgency tier: " + urgencyTier);
         }
@@ -20,10 +23,6 @@ public class PricingMatrix {
             throw new IllegalArgumentException("Invalid zone index: " + zoneIndex);
         }
         return baseBudget * rateMultipliers[urgencyTier][zoneIndex];
-    }
-
-    public double[][] getRateMultipliers() {
-        return rateMultipliers;
     }
 
     public void displayMatrix() {

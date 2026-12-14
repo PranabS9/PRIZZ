@@ -137,7 +137,7 @@ export default function Admin() {
 
           {['Providers', 'Customers', 'Offers', 'Categories', 'Analytics'].includes(tab) && data && (
             <p className="text-stone panel-border p-6">
-              {tab} metrics derived from live tables — see Overview counts (providers: {c.provider_profiles}, offers:{' '}
+              {tab} metrics derived from live tables. See Overview counts (providers: {c.provider_profiles}, offers:{' '}
               {c.bids}, requests: {c.requests}).
             </p>
           )}
