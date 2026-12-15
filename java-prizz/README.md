@@ -62,20 +62,39 @@ The application follows a layered console architecture where `PrizzConsoleApp` o
 - `database`: `DBConnectionManager` (synchronized Singleton), `DatabaseHelper` (`Statement` DDL + JDBC metadata), `UserDAO`, `RequestDAO`, `BookingDAO`, `TransactionManager` (atomic wallet transfer).
 - `generics` and `exceptions`: `GenericDAO<T, ID>`, `BidFilter` (`@FunctionalInterface`), `Result<T>`, `PrizzAppException`, `InvalidBidException`, `InsufficientFundsException`, `DatabaseOperationException`.
 - `streams` and `fileio`: `AnalyticsEngine` (13 Stream/Collector methods), `CsvFileHandler` (CSV read/write + validation + report saving), `ReportFormatter` (bounded wildcard user formatter + bid table).
-- `tests`: `PrizzTestSuite` (28 self-contained assertions covering all modules).
+- `tests`: `PrizzTestSuite` (35 self-contained assertions covering all modules).
 
-## Database Design
+## Database Setup and Seed Data
 
-`DatabaseHelper.initTables()` creates three SQLite tables in `prizz_database.db`:
+`DatabaseHelper.initTables()` and `DatabaseHelper.seedSampleData()` run automatically when the application starts, creating `prizz_database.db` and three SQLite tables:
 
-1. `users`: `user_id` (PK), `name`, `email`, `role`, `wallet_balance`, `rating`, `loyalty_points`
-2. `service_requests`: `request_id` (PK), `customer_id`, `title`, `description`, `budget`, `status`
-3. `bookings`: `booking_id` (PK), `request_id`, `customer_id`, `provider_id`, `final_amount`, `payment_completed`
+1. `users`: `user_id` (INTEGER PRIMARY KEY), `name`, `email`, `role`, `wallet_balance`, `rating` (DEFAULT 5.0), `loyalty_points` (DEFAULT 0)
+2. `service_requests`: `request_id` (INTEGER PRIMARY KEY), `customer_id`, `title`, `description`, `budget`, `status`
+3. `bookings`: `booking_id` (INTEGER PRIMARY KEY), `request_id`, `customer_id`, `provider_id`, `final_amount`, `payment_completed` (DEFAULT 0)
+
+Initial sample seed rows (inserted when tables are empty):
+- Customer `101`: Alice Walker (`alice@prizz.io`), wallet `$1500.00`, `250` loyalty points
+- Customer `102`: Bob Vance (`bob@vance.com`), wallet `$200.00`, `110` loyalty points
+- Provider `201`: FastFreight Co (`dispatch@fastfreight.io`), wallet `$400.00`, rating `4.8`
+- Service Request `501`: `"Warehouse Pallet Transport"`, budget `$600.00`, status `OPEN`
+
+## Console Usage Walkthrough (Options 1–10)
+
+- `1`: Loads live users from SQLite into `customerRegistry`, displays polymorphic summaries, shows service categories, and demonstrates `PricingMatrix`.
+- `2`: Syncs unqueued `OPEN` requests from SQLite into `RequestDispatcherQueue`, inserts emergency Request `#999` at front, and dispatches next priority job.
+- `3`: Runs producer-consumer live bidding (`BidProducer`, `BidConsumer`, bounded `BidBuffer(3)`), computes async sum via `Callable`/`Future`, and schedules a reminder.
+- `4`: Ranks bids in ascending price order using `BidPriorityQueue`, polls the winning bid, and displays descending `BidComparators` order.
+- `5`: Computes Stream API analytics (`filter`, `map`, `sorted`, `distinct`, `skip`, `limit`, `reduce`, `Collectors`, `Optional`, `LocalDateTime`).
+- `6`: Exports bids to `prizz_bids_export.csv` (UTF-8), reloads validated rows back into `liveBids`, and saves a summary table to `prizz_report.txt`.
+- `7`: Demonstrates custom checked exceptions (`InvalidBidException`, `InsufficientFundsException`) using current synced customer balance.
+- `8`: Opens Database Requests submenu (`1–7`) for `PreparedStatement` CRUD on `service_requests`, user listing, and `DatabaseMetaData`/`ResultSetMetaData` inspection.
+- `9`: Runs atomic booking payment via `TransactionManager` (debits customer, credits provider, marks booking paid, and updates request status to `ACCEPTED` with rollback on errors).
+- `10`: Shuts down the `AsyncAuditService` thread pool and exits cleanly.
 
 ## Test Evidence
 
 - Compiled cleanly with `javac -Xlint:all` (0 errors, 0 warnings).
-- Automated suite (`tests.PrizzTestSuite`): **28 passed, 0 failed**, verifying `PricingMatrix`, `RequestDispatcherQueue`, `BidPriorityQueue`, `AnalyticsEngine`, `CsvFileHandler` (round-trip, missing file, malformed rows), `ReportFormatter`, `BidBuffer` producer-consumer + `Callable`/`Future`, `UserDAO`/`RequestDAO` persistence, and `TransactionManager` commit + rollback on missing provider and insufficient funds.
+- Automated suite (`tests.PrizzTestSuite`): **35 passed, 0 failed**, verifying `PricingMatrix`, `RequestDispatcherQueue`, `BidPriorityQueue`, `AnalyticsEngine` (including null safety), `CsvFileHandler` (round-trip, missing file, malformed rows, invalid positive IDs), `ReportFormatter` (null proposal safety + wildcard user summary), `BidBuffer` capacity guard + producer-consumer + `Callable`/`Future`, `UserDAO`/`RequestDAO` persistence, and `TransactionManager` commit + rollback + duplicate/self-transfer rejection.
 - Full interactive console verification (`PrizzConsoleApp` Options 1–10): Verified empty/invalid inputs (`""`, `"abc"`, `-1`, `NaN`, `Infinity`), Option 9 wallet deduction (`$1500 -> $1200` and `$400 -> $700`) immediately reflected in Option 1 DB sync, Option 8 CRUD + metadata, and clean DB-offline handling without the JDBC driver. See `TESTING.md` for full test cases and outputs.
 
 ## Known Limitations

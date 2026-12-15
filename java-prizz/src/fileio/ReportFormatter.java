@@ -29,8 +29,11 @@ public class ReportFormatter {
     public static String buildBidSummaryTable(List<Bid> bids) {
         StringBuilder sb = new StringBuilder();
         sb.append(String.format("%-6s %-10s %-11s %-10s %s\n", "BidID", "RequestID", "ProviderID", "Price($)", "Proposal"));
+        if (bids == null) {
+            return sb.toString();
+        }
         for (Bid b : bids) {
-            String msg = b.getProposalMessage();
+            String msg = (b.getProposalMessage() != null) ? b.getProposalMessage() : "";
             if (msg.length() > 36) {
                 msg = msg.substring(0, 33) + "...";
             }

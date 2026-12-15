@@ -55,7 +55,7 @@ public class PrizzConsoleApp {
         Map<Integer, Customer> customerRegistry = new HashMap<>();
 
         Customer c1 = new Customer(101, "Alice Walker", "alice@prizz.io", 1500.0, 250);
-        Customer c2 = new Customer(102, "Bob Vance", "bob@vance.com", 850.0, 110);
+        Customer c2 = new Customer(102, "Bob Vance", "bob@vance.com", 200.0, 110);
         customerRegistry.put(c1.getUserId(), c1);
         customerRegistry.put(c2.getUserId(), c2);
 
@@ -111,7 +111,7 @@ public class PrizzConsoleApp {
                         exportAndSaveReport(liveBids, defaultReq, analyticsEngine);
                         break;
                     case 7:
-                        runValidationChecks(c2);
+                        runValidationChecks(customerRegistry.getOrDefault(102, c2));
                         break;
                     case 8:
                         runDatabaseMenu(scanner, dbHelper, userDao, requestDao);
@@ -194,16 +194,21 @@ public class PrizzConsoleApp {
         System.out.println("\nJob Request Dispatch");
         try {
             for (ServiceRequest r : requestDao.findAll()) {
-                if (r.getStatus() == RequestStatus.OPEN && !dispatcherQueue.hasPending()) {
+                if (r.getStatus() == RequestStatus.OPEN
+                        && r.getRequestId() != null
+                        && !dispatcherQueue.containsRequestId(r.getRequestId())) {
                     dispatcherQueue.enqueueStandardRequest(r);
                 }
             }
-        } catch (DatabaseOperationException ignored) {
+        } catch (DatabaseOperationException e) {
+            System.err.println("  Database sync skipped: " + e.getMessage());
         }
 
-        ServiceRequest emergencyReq = new ServiceRequest(999, 102, "Urgent Medical Supply Delivery",
-                "Same day van needed", 3500.0);
-        dispatcherQueue.enqueueEmergencyRequest(emergencyReq);
+        if (!dispatcherQueue.containsRequestId(999)) {
+            ServiceRequest emergencyReq = new ServiceRequest(999, 102, "Urgent Medical Supply Delivery",
+                    "Same day van needed", 3500.0);
+            dispatcherQueue.enqueueEmergencyRequest(emergencyReq);
+        }
         System.out.println("  Added urgent request at front. Pending: " + dispatcherQueue.pendingCount());
         if (dispatcherQueue.hasPending()) {
             ServiceRequest dispatched = dispatcherQueue.dispatchNext();
@@ -515,6 +520,9 @@ public class PrizzConsoleApp {
                 Booking b = new Booking(bookingId, requestId, customerId, providerId, amount);
                 bookingDao.create(b);
                 createdNow = true;
+            } else {
+                Booking updatedDraft = new Booking(bookingId, requestId, customerId, providerId, amount);
+                bookingDao.update(updatedDraft);
             }
 
             try {
@@ -576,6 +584,10 @@ public class PrizzConsoleApp {
             try {
                 int val = Integer.parseInt(text);
                 if (val <= 0) {
+                    if (allowMenuRangeOnly) {
+                        System.out.println("Invalid DB action.");
+                        return null;
+                    }
                     System.out.print("Enter a positive integer: ");
                     continue;
                 }

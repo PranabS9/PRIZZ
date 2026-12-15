@@ -10,10 +10,16 @@ public class BidBuffer {
     private final int capacity;
 
     public BidBuffer(int capacity) {
+        if (capacity <= 0) {
+            throw new IllegalArgumentException("Buffer capacity must be positive.");
+        }
         this.capacity = capacity;
     }
 
     public synchronized void produceBid(Bid bid) throws InterruptedException {
+        if (bid == null) {
+            throw new IllegalArgumentException("Bid cannot be null.");
+        }
         while (buffer.size() == capacity) {
             wait();
         }

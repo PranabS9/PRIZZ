@@ -20,11 +20,14 @@ public class TransactionManager {
         if (!Double.isFinite(amount) || amount <= 0) {
             throw new DatabaseOperationException("Payment amount must be a positive number.");
         }
+        if (customerId == providerId) {
+            throw new DatabaseOperationException("Customer and provider must be different users.");
+        }
 
         String sqlCheckBalance = "SELECT wallet_balance FROM users WHERE user_id = ?";
         String sqlDeductCustomer = "UPDATE users SET wallet_balance = wallet_balance - ? WHERE user_id = ?";
         String sqlCreditProvider = "UPDATE users SET wallet_balance = wallet_balance + ? WHERE user_id = ?";
-        String sqlUpdateBooking = "UPDATE bookings SET payment_completed = 1 WHERE booking_id = ?";
+        String sqlUpdateBooking = "UPDATE bookings SET payment_completed = 1 WHERE booking_id = ? AND payment_completed = 0";
 
         Connection conn = null;
         PreparedStatement psCheck = null;
@@ -68,7 +71,7 @@ public class TransactionManager {
             psBooking = conn.prepareStatement(sqlUpdateBooking);
             psBooking.setInt(1, bookingId);
             if (psBooking.executeUpdate() == 0) {
-                throw new DatabaseOperationException("Booking not found with ID: " + bookingId);
+                throw new DatabaseOperationException("Booking #" + bookingId + " not found or already paid.");
             }
 
             conn.commit();
@@ -81,18 +84,28 @@ public class TransactionManager {
             rollbackQuietly(conn);
             throw new DatabaseOperationException("Transaction failed and was rolled back: " + e.getMessage(), e);
         } finally {
-            try {
-                if (rs != null) rs.close();
-                if (psCheck != null) psCheck.close();
-                if (psDeduct != null) psDeduct.close();
-                if (psCredit != null) psCredit.close();
-                if (psBooking != null) psBooking.close();
-                if (conn != null) {
+            closeQuietly(rs);
+            closeQuietly(psCheck);
+            closeQuietly(psDeduct);
+            closeQuietly(psCredit);
+            closeQuietly(psBooking);
+            if (conn != null) {
+                try {
                     conn.setAutoCommit(true);
-                    conn.close();
+                } catch (SQLException e) {
+                    System.err.println("Error resetting auto-commit: " + e.getMessage());
                 }
-            } catch (SQLException e) {
-                System.err.println("Error closing transaction resources: " + e.getMessage());
+                closeQuietly(conn);
+            }
+        }
+    }
+
+    private void closeQuietly(AutoCloseable resource) {
+        if (resource != null) {
+            try {
+                resource.close();
+            } catch (Exception e) {
+                System.err.println("Error closing transaction resource: " + e.getMessage());
             }
         }
     }

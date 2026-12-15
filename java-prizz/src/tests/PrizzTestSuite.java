@@ -69,8 +69,10 @@ public class PrizzTestSuite {
         RequestDispatcherQueue dq = new RequestDispatcherQueue();
         ServiceRequest normal = new ServiceRequest(1, 101, "Normal", "Desc", 200.0);
         ServiceRequest urgent = new ServiceRequest(2, 101, "Urgent", "Desc", 500.0);
+        dq.enqueueStandardRequest(null);
         dq.enqueueStandardRequest(normal);
         dq.enqueueEmergencyRequest(urgent);
+        check("Dispatcher containsRequestId tracks queued jobs", dq.containsRequestId(1) && dq.containsRequestId(2));
         check("Dispatcher deque LIFO emergency first", dq.dispatchNext().getRequestId() == 2);
         check("Dispatcher deque FIFO normal second", dq.dispatchNext().getRequestId() == 1);
 
@@ -100,6 +102,7 @@ public class PrizzTestSuite {
         check("Stream lowest bid Optional", engine.findLowestBid(bids).isPresent());
         check("Stream unique proposals distinct", engine.extractUniqueProposals(bids).size() == 2);
         check("Stream empty summary safe", engine.buildTimestampedSummary(Collections.emptyList()).contains("No bids available"));
+        check("Stream engine handles null list", Math.abs(engine.calculateTotalBiddedVolume(null)) < 0.001);
     }
 
     private static void testCsvExportImportAndErrors() throws Exception {
@@ -118,10 +121,14 @@ public class PrizzTestSuite {
             fw.write("bidId,requestId,providerId,bidAmount,proposalMessage\n");
             fw.write("1,501,201,notanumber,\"bad\"\n");
             fw.write("2,501,202,-10,\"neg\"\n");
+            fw.write("0,501,203,180.0,\"zeroId\"\n");
             fw.write("3,501,203,180.0,\"ok\"\n");
         }
         List<Bid> cleaned = CsvFileHandler.importBidsFromCsv(badCsv);
         check("CSV skips malformed rows", cleaned.size() == 1 && cleaned.get(0).getBidId() == 3);
+
+        String table = ReportFormatter.buildBidSummaryTable(bids);
+        check("ReportFormatter handles null proposal", table.contains("320.00"));
 
         String card = ReportFormatter.formatUserSummaries(Collections.singletonList(
                 new Customer(1, "Test User", "t@test.com", 100.0, 10)));
@@ -132,6 +139,14 @@ public class PrizzTestSuite {
     }
 
     private static void testMultithreadingBufferAndCallable() throws Exception {
+        boolean badCap = false;
+        try {
+            new BidBuffer(0);
+        } catch (IllegalArgumentException e) {
+            badCap = true;
+        }
+        check("BidBuffer rejects non-positive capacity", badCap);
+
         List<Bid> sink = new ArrayList<>();
         BidBuffer buffer = new BidBuffer(2);
         Thread p = new Thread(new BidProducer(buffer, 501, 3));
@@ -205,6 +220,23 @@ public class PrizzTestSuite {
         }
         check("Transaction rolls back on missing provider", missingProviderRejected);
         check("Alice balance unchanged after rollback", Math.abs(userDao.findById(101).getWalletBalance() - 1200.0) < 0.01);
+
+        boolean selfRejected = false;
+        try {
+            tx.executeBookingPayment(9001, 101, 101, 50.0);
+        } catch (DatabaseOperationException e) {
+            selfRejected = true;
+        }
+        check("Transaction rejects same customer and provider", selfRejected);
+
+        boolean duplicatePayRejected = false;
+        try {
+            tx.executeBookingPayment(9001, 101, 201, 50.0);
+        } catch (DatabaseOperationException e) {
+            duplicatePayRejected = true;
+        }
+        check("Transaction rejects duplicate booking payment", duplicatePayRejected);
+        check("Alice balance unchanged after duplicate pay", Math.abs(userDao.findById(101).getWalletBalance() - 1200.0) < 0.01);
 
         dbFile.delete();
     }

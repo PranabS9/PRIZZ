@@ -3,6 +3,7 @@ package fileio;
 import models.Bid;
 
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -10,11 +11,17 @@ import java.util.List;
 public class CsvFileHandler {
 
     public static void exportBidsToCsv(String filePath, List<Bid> bids) throws IOException {
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(filePath))) {
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(filePath, StandardCharsets.UTF_8))) {
             writer.write("bidId,requestId,providerId,bidAmount,proposalMessage");
             writer.newLine();
 
+            if (bids == null) {
+                return;
+            }
             for (Bid bid : bids) {
+                if (bid == null) {
+                    continue;
+                }
                 String rawMsg = (bid.getProposalMessage() != null) ? bid.getProposalMessage() : "";
                 String sanitizedMsg = rawMsg.replace("\"", "\"\"");
                 String line = String.format("%d,%d,%d,%.2f,\"%s\"",
@@ -37,7 +44,7 @@ public class CsvFileHandler {
             return bids;
         }
 
-        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+        try (BufferedReader reader = new BufferedReader(new FileReader(file, StandardCharsets.UTF_8))) {
             String line;
             boolean header = true;
             int lineNum = 0;
@@ -60,6 +67,10 @@ public class CsvFileHandler {
                     int reqId = Integer.parseInt(parts[1].trim());
                     int provId = Integer.parseInt(parts[2].trim());
                     double amt = Double.parseDouble(parts[3].trim());
+                    if (bidId <= 0 || reqId <= 0 || provId <= 0) {
+                        System.err.println("  Skipped CSV line " + lineNum + ": invalid positive ID");
+                        continue;
+                    }
                     if (!Double.isFinite(amt) || amt <= 0) {
                         System.err.println("  Skipped CSV line " + lineNum + ": invalid bid amount");
                         continue;
@@ -78,8 +89,8 @@ public class CsvFileHandler {
     }
 
     public static void saveTextReport(String filePath, String text) throws IOException {
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(filePath))) {
-            writer.write(text);
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(filePath, StandardCharsets.UTF_8))) {
+            writer.write((text != null) ? text : "");
         }
     }
 }

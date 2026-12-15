@@ -70,12 +70,15 @@ public class BookingDAO implements GenericDAO<Booking, Integer> {
 
     @Override
     public void update(Booking b) throws DatabaseOperationException {
-        String sql = "UPDATE bookings SET final_amount = ?, payment_completed = ? WHERE booking_id = ?";
+        String sql = "UPDATE bookings SET request_id = ?, customer_id = ?, provider_id = ?, final_amount = ?, payment_completed = ? WHERE booking_id = ?";
         try (Connection conn = db.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setDouble(1, b.getFinalAmount());
-            ps.setBoolean(2, b.getPaymentCompleted());
-            ps.setInt(3, b.getBookingId());
+            ps.setInt(1, b.getRequestId());
+            ps.setInt(2, b.getCustomerId());
+            ps.setInt(3, b.getProviderId());
+            ps.setDouble(4, b.getFinalAmount());
+            ps.setBoolean(5, b.getPaymentCompleted());
+            ps.setInt(6, b.getBookingId());
             int rows = ps.executeUpdate();
             if (rows == 0) {
                 throw new DatabaseOperationException("Booking #" + b.getBookingId() + " not found for update.");

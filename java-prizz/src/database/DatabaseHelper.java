@@ -74,7 +74,8 @@ public class DatabaseHelper {
     public void printMetadata() throws DatabaseOperationException {
         try (Connection conn = db.getConnection();
              Statement st = conn.createStatement();
-             ResultSet rs = st.executeQuery("SELECT user_id, name, email, role, wallet_balance FROM users")) {
+             ResultSet rs = st.executeQuery(
+                     "SELECT user_id, name, email, role, wallet_balance, rating, loyalty_points FROM users")) {
 
             DatabaseMetaData dbMeta = conn.getMetaData();
             System.out.println("Database: " + dbMeta.getDatabaseProductName() + " " + dbMeta.getDatabaseProductVersion());
