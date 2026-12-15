@@ -67,9 +67,9 @@ public class PrizzConsoleApp {
         uniqueCategories.add("Heavy Freight");
         uniqueCategories.add("Warehousing");
 
-        ServiceRequest req1 = new ServiceRequest(501, 101, "Warehouse Pallet Transport",
+        ServiceRequest defaultReq = new ServiceRequest(501, 101, "Warehouse Pallet Transport",
                 "Move 150 pallets from Dock A to Central Warehouse", 600.0);
-        dispatcherQueue.enqueueStandardRequest(req1);
+        dispatcherQueue.enqueueStandardRequest(defaultReq);
 
         try {
             dbHelper.initTables();
@@ -79,23 +79,10 @@ public class PrizzConsoleApp {
         }
 
         System.out.println("PRIZZ Logistics Marketplace");
-
         boolean running = true;
 
         while (running) {
-            System.out.println("\nPRIZZ Menu:");
-            System.out.println("  1. View Users and Rate Card");
-            System.out.println("  2. Dispatch Next Job Request");
-            System.out.println("  3. Run Live Bidding Simulation");
-            System.out.println("  4. Check Winning and Sorted Bids");
-            System.out.println("  5. View Bid Summary and Stats");
-            System.out.println("  6. Export Bids and Save Report");
-            System.out.println("  7. Test Invalid Bid and Balance Check");
-            System.out.println("  8. Manage Requests in Database");
-            System.out.println("  9. Make Booking and Pay Provider");
-            System.out.println(" 10. Exit");
-            System.out.print("Enter choice (1-10): ");
-
+            printMainMenu();
             if (!scanner.hasNextLine()) {
                 auditService.shutdown();
                 break;
@@ -104,168 +91,39 @@ public class PrizzConsoleApp {
 
             try {
                 int choice = Integer.parseInt(input);
-
                 switch (choice) {
                     case 1:
-                        System.out.println("\nUsers and Rate Card");
-                        for (Map.Entry<Integer, Customer> entry : customerRegistry.entrySet()) {
-                            System.out.println("  " + entry.getValue().getProfileSummary());
-                        }
-                        System.out.println("  " + sampleProvider.getProfileSummary());
-                        System.out.println("  Categories: " + uniqueCategories);
-                        pricingMatrix.displayMatrix();
-                        double base = 500.0;
-                        double adjusted = pricingMatrix.calculateAdjustedBudget(base, 2, 0);
-                        System.out.printf("  Sample: Base $%.2f -> Emergency in Metro: $%.2f\n", base, adjusted);
-                        auditService.submitAuditTask("RATE_CHECK", "Base: " + base + ", Adjusted: " + adjusted);
+                        viewUsersAndRates(userDao, customerRegistry, sampleProvider, uniqueCategories, pricingMatrix, auditService);
                         break;
-
                     case 2:
-                        System.out.println("\nJob Request Dispatch");
-                        ServiceRequest emergencyReq = new ServiceRequest(999, 102, "Urgent Medical Supply Delivery",
-                                "Same day van needed", 3500.0);
-                        dispatcherQueue.enqueueEmergencyRequest(emergencyReq);
-                        System.out.println("  Added urgent request at front. Pending: " + dispatcherQueue.pendingCount());
-                        if (dispatcherQueue.hasPending()) {
-                            ServiceRequest dispatched = dispatcherQueue.dispatchNext();
-                            System.out.println("  Dispatched next: " + dispatched);
-                        } else {
-                            System.out.println("  No pending requests.");
-                        }
+                        dispatchNextRequest(requestDao, dispatcherQueue);
                         break;
-
                     case 3:
-                        System.out.println("\nLive Bidding Simulation");
-                        liveBids.clear();
-                        BidBuffer buffer = new BidBuffer(3);
-                        BidProducer producer = new BidProducer(buffer, 501, 4);
-                        BidConsumer consumer = new BidConsumer(buffer, liveBids);
-
-                        Thread producerThread = new Thread(producer, "ProducerThread");
-                        consumer.start();
-                        producerThread.start();
-
-                        producerThread.join();
-                        int waitedMs = 0;
-                        while (buffer.getQueueSize() > 0 && waitedMs < 2000) {
-                            Thread.sleep(20);
-                            waitedMs += 20;
-                        }
-                        consumer.interrupt();
-                        consumer.join();
-
-                        System.out.println("  Total bids received: " + liveBids.size());
-                        Future<Double> totalFuture = auditService.calculateTotalAsync(liveBids);
-                        System.out.printf("  Total quoted amount: $%.2f\n", totalFuture.get());
-                        auditService.scheduleReminder("Check new bids for Request #501", 150);
-                        auditService.submitAuditTask("LIVE_BIDDING", "Total bids: " + liveBids.size());
+                        runLiveBidding(liveBids, auditService);
                         break;
-
                     case 4:
-                        System.out.println("\nWinning and Sorted Bids");
-                        seedBidsIfEmpty(liveBids);
-                        bidPriorityQueue.clear();
-                        for (Bid b : liveBids) {
-                            bidPriorityQueue.addBid(b);
-                        }
-                        System.out.println("  Queue size: " + bidPriorityQueue.size());
-                        System.out.println("  Current bids:");
-                        bidPriorityQueue.printAllRankedBids();
-
-                        System.out.println("  Top peek: " + bidPriorityQueue.peekWinningBid());
-                        Bid winningBid = bidPriorityQueue.pollWinningBid();
-                        System.out.println("  Lowest bid polled: " + winningBid);
-                        System.out.println("  Remaining in queue: " + (bidPriorityQueue.isEmpty() ? 0 : bidPriorityQueue.size()));
-
-                        System.out.println("  Bids from highest to lowest:");
-                        liveBids.sort(BidComparators.BY_PRICE_DESC);
-                        for (Bid b : liveBids) {
-                            System.out.println("    " + b);
-                        }
+                        rankAndSortBids(liveBids, bidPriorityQueue);
                         break;
-
                     case 5:
-                        System.out.println("\nBid Summary and Stats");
-                        seedBidsIfEmpty(liveBids);
-
-                        double budgetCeiling = 300.0;
-                        List<Bid> affordable = analyticsEngine.filterBidsUnderCeiling(
-                                liveBids, budgetCeiling, (b, limit) -> b.getBidAmount() <= limit);
-                        System.out.println("  Bids under $" + budgetCeiling + ": " + affordable);
-
-                        double totalVol = analyticsEngine.calculateTotalBiddedVolume(liveBids);
-                        System.out.printf("  Total bid value: $%.2f\n", totalVol);
-
-                        Map<Integer, Double> avgByReq = analyticsEngine.calculateAverageBidPerRequest(liveBids);
-                        System.out.println("  Average per request: " + avgByReq);
-
-                        Map<Integer, Long> countByReq = analyticsEngine.countBidsPerRequest(liveBids);
-                        System.out.println("  Bids per request: " + countByReq);
-
-                        Map<Boolean, List<Bid>> parts = analyticsEngine.partitionByBudget(liveBids, budgetCeiling);
-                        System.out.println("  Within budget ($" + budgetCeiling + "): " + parts.get(true).size()
-                                + " | Above budget: " + parts.get(false).size());
-
-                        analyticsEngine.findLowestBid(liveBids).ifPresent(b -> System.out.println("  Cheapest bid: " + b));
-                        analyticsEngine.findHighestBid(liveBids).ifPresent(b -> System.out.println("  Highest bid: " + b));
-                        analyticsEngine.findFirstForRequest(liveBids, 501).ifPresent(b -> System.out.println("  First for #501: " + b));
-
-                        System.out.println("  Any bid under $200: " + analyticsEngine.hasBidUnder(liveBids, 200.0));
-                        System.out.println("  Unique proposals: " + analyticsEngine.extractUniqueProposals(liveBids));
-                        System.out.println("  Joined proposals: " + analyticsEngine.joinProposalText(liveBids));
-                        System.out.println("  Top slice (2nd and 3rd): " + analyticsEngine.getBidSlice(liveBids, 1, 2));
-                        System.out.println("  " + analyticsEngine.buildTimestampedSummary(liveBids));
+                        showBidAnalytics(liveBids, analyticsEngine);
                         break;
-
                     case 6:
-                        System.out.println("\nExport Bids and Report");
-                        seedBidsIfEmpty(liveBids);
-                        String csvFile = "prizz_bids_export.csv";
-                        CsvFileHandler.exportBidsToCsv(csvFile, liveBids);
-                        System.out.println("  Saved " + liveBids.size() + " bids to " + csvFile);
-
-                        List<Bid> loaded = CsvFileHandler.importBidsFromCsv(csvFile);
-                        System.out.println("  Loaded " + loaded.size() + " bids back from " + csvFile);
-
-                        String card = ReportFormatter.buildRequestCard(req1);
-                        String table = ReportFormatter.buildBidSummaryTable(loaded);
-                        String fullReport = card + "\n" + table + "\n" + analyticsEngine.buildTimestampedSummary(loaded) + "\n";
-
-                        String reportFile = "prizz_report.txt";
-                        CsvFileHandler.saveTextReport(reportFile, fullReport);
-                        System.out.println("  Saved report to " + reportFile);
-                        System.out.println(table);
+                        exportAndSaveReport(liveBids, defaultReq, analyticsEngine);
                         break;
-
                     case 7:
-                        System.out.println("\nValidation Checks");
-                        try {
-                            validateAndProcessBid(new Bid(99, 501, 999, -50.0, "Negative price test", new Date()));
-                        } catch (InvalidBidException ex) {
-                            System.err.println("  Rejected invalid bid: " + ex);
-                        }
-
-                        try {
-                            simulateWalletDeduction(c2, 5000.0);
-                        } catch (InsufficientFundsException ex) {
-                            System.err.println("  Rejected payment: " + ex);
-                        }
+                        runValidationChecks(c2);
                         break;
-
                     case 8:
                         runDatabaseMenu(scanner, dbHelper, userDao, requestDao);
                         break;
-
                     case 9:
                         runBookingTransaction(scanner, userDao, requestDao, bookingDao, txManager);
                         break;
-
                     case 10:
                         System.out.println("Closing PRIZZ...");
                         auditService.shutdown();
                         running = false;
                         break;
-
                     default:
                         System.out.println("Enter a number between 1 and 10.");
                 }
@@ -283,6 +141,200 @@ public class PrizzConsoleApp {
             }
         }
         scanner.close();
+    }
+
+    private static void printMainMenu() {
+        System.out.println("\nPRIZZ Menu:");
+        System.out.println("  1. View Users and Rate Card");
+        System.out.println("  2. Dispatch Next Job Request");
+        System.out.println("  3. Run Live Bidding Simulation");
+        System.out.println("  4. Check Winning and Sorted Bids");
+        System.out.println("  5. View Bid Summary and Stats");
+        System.out.println("  6. Export Bids and Save Report");
+        System.out.println("  7. Test Invalid Bid and Balance Check");
+        System.out.println("  8. Manage Requests in Database");
+        System.out.println("  9. Make Booking and Pay Provider");
+        System.out.println(" 10. Exit");
+        System.out.print("Enter choice (1-10): ");
+    }
+
+    private static void viewUsersAndRates(UserDAO userDao, Map<Integer, Customer> customerRegistry,
+                                          ServiceProvider sampleProvider, Set<String> uniqueCategories,
+                                          PricingMatrix pricingMatrix, AsyncAuditService auditService) {
+        System.out.println("\nUsers and Rate Card");
+        List<User> displayUsers = new ArrayList<>();
+        try {
+            List<User> dbUsers = userDao.findAll();
+            for (User u : dbUsers) {
+                if (u instanceof Customer) {
+                    customerRegistry.put(u.getUserId(), (Customer) u);
+                } else if (u instanceof ServiceProvider) {
+                    ServiceProvider sp = (ServiceProvider) u;
+                    for (String skill : sampleProvider.getSkillSet()) {
+                        sp.addSkill(skill);
+                    }
+                }
+            }
+            displayUsers.addAll(dbUsers);
+        } catch (DatabaseOperationException e) {
+            displayUsers.addAll(customerRegistry.values());
+            displayUsers.add(sampleProvider);
+        }
+
+        System.out.print(ReportFormatter.formatUserSummaries(displayUsers));
+        System.out.println("  Categories: " + uniqueCategories);
+        pricingMatrix.displayMatrix();
+        double base = 500.0;
+        double adjusted = pricingMatrix.calculateAdjustedBudget(base, 2, 0);
+        System.out.printf("  Sample: Base $%.2f -> Emergency in Metro: $%.2f\n", base, adjusted);
+        auditService.submitAuditTask("RATE_CHECK", "Base: " + base + ", Adjusted: " + adjusted);
+    }
+
+    private static void dispatchNextRequest(RequestDAO requestDao, RequestDispatcherQueue dispatcherQueue) {
+        System.out.println("\nJob Request Dispatch");
+        try {
+            for (ServiceRequest r : requestDao.findAll()) {
+                if (r.getStatus() == RequestStatus.OPEN && !dispatcherQueue.hasPending()) {
+                    dispatcherQueue.enqueueStandardRequest(r);
+                }
+            }
+        } catch (DatabaseOperationException ignored) {
+        }
+
+        ServiceRequest emergencyReq = new ServiceRequest(999, 102, "Urgent Medical Supply Delivery",
+                "Same day van needed", 3500.0);
+        dispatcherQueue.enqueueEmergencyRequest(emergencyReq);
+        System.out.println("  Added urgent request at front. Pending: " + dispatcherQueue.pendingCount());
+        if (dispatcherQueue.hasPending()) {
+            ServiceRequest dispatched = dispatcherQueue.dispatchNext();
+            System.out.println("  Dispatched next: " + dispatched);
+        } else {
+            System.out.println("  No pending requests.");
+        }
+    }
+
+    private static void runLiveBidding(List<Bid> liveBids, AsyncAuditService auditService)
+            throws InterruptedException, ExecutionException {
+        System.out.println("\nLive Bidding Simulation");
+        liveBids.clear();
+        BidBuffer buffer = new BidBuffer(3);
+        BidProducer producer = new BidProducer(buffer, 501, 4);
+        BidConsumer consumer = new BidConsumer(buffer, liveBids);
+
+        Thread producerThread = new Thread(producer, "ProducerThread");
+        consumer.start();
+        producerThread.start();
+
+        producerThread.join();
+        int waitedMs = 0;
+        while (buffer.getQueueSize() > 0 && waitedMs < 2000) {
+            Thread.sleep(20);
+            waitedMs += 20;
+        }
+        consumer.interrupt();
+        consumer.join();
+
+        System.out.println("  Total bids received: " + liveBids.size());
+        Future<Double> totalFuture = auditService.calculateTotalAsync(liveBids);
+        System.out.printf("  Total quoted amount: $%.2f\n", totalFuture.get());
+        auditService.scheduleReminder("Check new bids for Request #501", 150);
+        auditService.submitAuditTask("LIVE_BIDDING", "Total bids: " + liveBids.size());
+    }
+
+    private static void rankAndSortBids(List<Bid> liveBids, BidPriorityQueue bidPriorityQueue) {
+        System.out.println("\nWinning and Sorted Bids");
+        seedBidsIfEmpty(liveBids);
+        bidPriorityQueue.clear();
+        for (Bid b : liveBids) {
+            bidPriorityQueue.addBid(b);
+        }
+        System.out.println("  Queue size: " + bidPriorityQueue.size());
+        System.out.println("  Current bids:");
+        bidPriorityQueue.printAllRankedBids();
+
+        System.out.println("  Top peek: " + bidPriorityQueue.peekWinningBid());
+        Bid winningBid = bidPriorityQueue.pollWinningBid();
+        System.out.println("  Lowest bid polled: " + winningBid);
+        System.out.println("  Remaining in queue: " + (bidPriorityQueue.isEmpty() ? 0 : bidPriorityQueue.size()));
+
+        System.out.println("  Bids from highest to lowest:");
+        liveBids.sort(BidComparators.BY_PRICE_DESC);
+        for (Bid b : liveBids) {
+            System.out.println("    " + b);
+        }
+    }
+
+    private static void showBidAnalytics(List<Bid> liveBids, AnalyticsEngine analyticsEngine) {
+        System.out.println("\nBid Summary and Stats");
+        seedBidsIfEmpty(liveBids);
+
+        double budgetCeiling = 300.0;
+        List<Bid> affordable = analyticsEngine.filterBidsUnderCeiling(
+                liveBids, budgetCeiling, (b, limit) -> b.getBidAmount() <= limit);
+        System.out.println("  Bids under $" + budgetCeiling + ": " + affordable);
+
+        double totalVol = analyticsEngine.calculateTotalBiddedVolume(liveBids);
+        System.out.printf("  Total bid value: $%.2f\n", totalVol);
+
+        Map<Integer, Double> avgByReq = analyticsEngine.calculateAverageBidPerRequest(liveBids);
+        System.out.println("  Average per request: " + avgByReq);
+
+        Map<Integer, Long> countByReq = analyticsEngine.countBidsPerRequest(liveBids);
+        System.out.println("  Bids per request: " + countByReq);
+
+        Map<Boolean, List<Bid>> parts = analyticsEngine.partitionByBudget(liveBids, budgetCeiling);
+        System.out.println("  Within budget ($" + budgetCeiling + "): " + parts.get(true).size()
+                + " | Above budget: " + parts.get(false).size());
+
+        analyticsEngine.findLowestBid(liveBids).ifPresent(b -> System.out.println("  Cheapest bid: " + b));
+        analyticsEngine.findHighestBid(liveBids).ifPresent(b -> System.out.println("  Highest bid: " + b));
+        analyticsEngine.findFirstForRequest(liveBids, 501).ifPresent(b -> System.out.println("  First for #501: " + b));
+
+        System.out.println("  Any bid under $200: " + analyticsEngine.hasBidUnder(liveBids, 200.0));
+        System.out.println("  Unique proposals: " + analyticsEngine.extractUniqueProposals(liveBids));
+        System.out.println("  Joined proposals: " + analyticsEngine.joinProposalText(liveBids));
+        System.out.println("  Top slice (2nd and 3rd): " + analyticsEngine.getBidSlice(liveBids, 1, 2));
+        System.out.println("  " + analyticsEngine.buildTimestampedSummary(liveBids));
+    }
+
+    private static void exportAndSaveReport(List<Bid> liveBids, ServiceRequest defaultReq,
+                                            AnalyticsEngine analyticsEngine) throws IOException {
+        System.out.println("\nExport Bids and Report");
+        seedBidsIfEmpty(liveBids);
+        String csvFile = "prizz_bids_export.csv";
+        CsvFileHandler.exportBidsToCsv(csvFile, liveBids);
+        System.out.println("  Saved " + liveBids.size() + " bids to " + csvFile);
+
+        List<Bid> loaded = CsvFileHandler.importBidsFromCsv(csvFile);
+        if (!loaded.isEmpty()) {
+            liveBids.clear();
+            liveBids.addAll(loaded);
+        }
+        System.out.println("  Loaded " + loaded.size() + " bids back into memory from " + csvFile);
+
+        String card = ReportFormatter.buildRequestCard(defaultReq);
+        String table = ReportFormatter.buildBidSummaryTable(liveBids);
+        String fullReport = card + "\n" + table + "\n" + analyticsEngine.buildTimestampedSummary(liveBids) + "\n";
+
+        String reportFile = "prizz_report.txt";
+        CsvFileHandler.saveTextReport(reportFile, fullReport);
+        System.out.println("  Saved report to " + reportFile);
+        System.out.println(table);
+    }
+
+    private static void runValidationChecks(Customer sampleCustomer) {
+        System.out.println("\nValidation Checks");
+        try {
+            validateAndProcessBid(new Bid(99, 501, 999, -50.0, "Negative price test", new Date()));
+        } catch (InvalidBidException ex) {
+            System.err.println("  Rejected invalid bid: " + ex);
+        }
+
+        try {
+            simulateWalletDeduction(sampleCustomer, 5000.0);
+        } catch (InsufficientFundsException ex) {
+            System.err.println("  Rejected payment: " + ex);
+        }
     }
 
     private static void seedBidsIfEmpty(List<Bid> bids) {
@@ -320,9 +372,7 @@ public class PrizzConsoleApp {
             switch (sub) {
                 case 1:
                     List<User> users = userDao.findAll();
-                    for (User u : users) {
-                        System.out.println("  " + u.getProfileSummary());
-                    }
+                    System.out.print(ReportFormatter.formatUserSummaries(users));
                     break;
                 case 2:
                     List<ServiceRequest> list = requestDao.findAll();

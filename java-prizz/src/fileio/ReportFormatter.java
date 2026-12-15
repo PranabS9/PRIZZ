@@ -2,10 +2,19 @@ package fileio;
 
 import models.Bid;
 import models.ServiceRequest;
+import models.User;
 
 import java.util.List;
 
 public class ReportFormatter {
+
+    public static String formatUserSummaries(List<? extends User> users) {
+        StringBuilder sb = new StringBuilder();
+        for (User u : users) {
+            sb.append("  ").append(u.getProfileSummary()).append("\n");
+        }
+        return sb.toString();
+    }
 
     public static String buildRequestCard(ServiceRequest request) {
         StringBuilder sb = new StringBuilder();

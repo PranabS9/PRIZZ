@@ -6,6 +6,7 @@ dist
 
 # Java Build Artifacts
 java-prizz/bin/
+java-prizz/out/
+java-prizz/prizz_report.txt
 *.class
 *.db
-
